@@ -16,6 +16,24 @@ flowchart LR
 - **Hot queries:** Migration [`073_hot_query_indexes.sql`](https://github.com/openvetclinic/openvetclinic/blob/main/database/073_hot_query_indexes.sql) adds partial indexes for on-site and checked-out appointments, appointment lookups by client and patient, invoice posting-date lookups, and registry search indexes for email, rabies tags, and clients with extra contact fields or tags. It adds no tables or relationships. See the [50-user load test](Development#50-user-load-test).
 - **Appearance:** Migration `032_staff_theme_preference.sql` persists the light/dark preference on the staff record. Login and session reads return it. React sets `data-theme` on the root element; dark surface styles preserve the separate clinic branding variables set by `applyBranding()`.
 
+## Browser hardware workflows
+
+The staff shell handles keyboard-wedge scans and manual entry in **Scan lookup**. The [exact lookup endpoint](API#exact-scan-lookup) applies RBAC and tenant/location scope; check-in uses the normal versioned status write. On no match, **Search workspace** hands the code to the command palette rather than relaxing exact matching in the scan endpoint.
+
+```mermaid
+flowchart LR
+    Wedge["Keyboard-wedge burst"] --> Scan["Scan lookup"]
+    Manual["Manual code entry"] --> Scan
+    Scan --> API["GET /api/v1/search/scan"]
+    API --> Results["Permitted patients, appointments and inventory"]
+    Results -->|"Check in with appointments.status"| Status["POST /api/v1/appointments/:id/status"]
+    Scan -->|"No match: Search workspace"| Palette["Command palette"]
+    Scale["Serial scale"] -->|"Web Serial text frames"| Vitals["SOAP draft weight in clinic units"]
+    Print["Posted receipt or issued prescription"] -->|"80 mm @media print"| Dialog["Browser print dialog"]
+```
+
+The SOAP editor reads scale frames at 9600 baud and normalizes them to kilograms before updating the regular weight field in the clinic unit. Manual entry remains available. Thermal printing isolates the selected receipt or prescription in the browser; it does not replace the server-generated PDF prescription label. Physical card terminal hardware is not integrated.
+
 ## Public API and outbound webhooks
 
 AD-5 separates staff management from integration traffic. **Administration → Integrations** calls `/api/v1/integrations/*` using a staff session with `integrations.manage`. The `/api/v1/public/*` routes require a scoped key instead; the API looks up its SHA-256 hash and records authorized and denied decisions for recognized keys in the audit log.

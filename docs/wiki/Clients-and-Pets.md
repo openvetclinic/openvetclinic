@@ -24,7 +24,7 @@ With appointment read access, open **Client details** and find **Attendance & No
 
 - **Add pet**: On the owner's card, enter the patient's name and species. Add breed, sex, birth date, microchip, and patient alerts as known, then select **Save pet**. Use **Edit** on the pet row to make corrections.
 - **Book**: Open the booking dialog with the pet already selected. See [Schedule](Schedule).
-- **Chart**: With clinical read access, review allergies and [Vaccines & Recalls](Vaccines-and-Recalls). Recording a tagged rabies vaccination can also update the patient's rabies tag. Use the dose calculator, view issued prescriptions and print their PDF labels; staff with signing permission can issue prescriptions. See [Prescriptions and controlled drugs](Prescriptions-and-Controlled-Drugs).
+- **Chart**: With clinical read access, review allergies and [Vaccines & Recalls](Vaccines-and-Recalls). Recording a tagged rabies vaccination can also update the patient's rabies tag. Use the dose calculator, view issued prescriptions and print their PDF or 80 mm thermal labels; staff with signing permission can issue prescriptions. See [Prescriptions and controlled drugs](Prescriptions-and-Controlled-Drugs).
 
 In the patient chart, authorized staff can use **Export record** to download a PDF or structured JSON file, or [share a summary PDF and selected files](Clinical-Workflows#share-a-patient-record) with an expiring link. See [Export a patient record](Clinical-Workflows#export-a-patient-record) for the date filters and what the file includes.
 

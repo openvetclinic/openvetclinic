@@ -25,6 +25,12 @@ Use **↑** and **↓** to move through results and **Enter** to open the highli
 
 ![Command palette showing a pet match and a highlighted invoice result](images/command-palette.png)
 
+## Scan an exact code
+
+When online, staff with client-read or catalog-management access see **Scan** in the header. Select it to open **Scan lookup**, then scan into **Scan code** or type a microchip, rabies tag, product barcode, SKU, or lot number and choose **Look up**. Exact matches depend on your permissions. If none are found, **Search workspace** opens the command palette with the scanned code as its query for a broader search.
+
+A keyboard-wedge reader acts like a keyboard. Configure it to send Enter or Tab after the code. To open Scan lookup automatically, scan when focus is outside editable fields and no dialog is open. The workspace recognizes bursts of 4–100 characters with less than 50 ms between keys, including the terminator. If a scan is not detected automatically, use the manual field. See [scan check-in](Schedule#check-in-from-a-scan) and [inventory lookup](Inventory#look-up-a-product-or-lot-by-scan).
+
 ## Demo walkthrough
 
 1. In [Clients & pets](Clients-and-Pets), find or create a client and an active pet. In **Edit client**, add a fictional household member and tag, then try **Client details** and **Filter by tag…**.

@@ -461,6 +461,17 @@ The on-call and personal roster reads accept optional `start` and `end` dates (`
 
 Accounting staff without any of `appointments.book`, `appointments.read`, `clinical.read`, `boarding.read`, or `clients.write` are limited to billing contacts: client matching uses only the primary name, email and phone, `pets` is empty, and invoice matches exclude pet-name searching and return `pet_name: null`.
 
+### Exact scan lookup
+
+`GET /api/v1/search/scan?code=…` requires a staff session. It trims the optional `code` and returns 400 if the trimmed value exceeds 100 characters. Matching is case-insensitive and exact after trimming, not a substring or wildcard search. The response is `{ code, patients, inventory_items }`; `code` echoes the trimmed input. Blank or omitted codes return two empty arrays. Each array contains at most ten results and is empty if its permission is missing or nothing matches.
+
+| Results | Permission and matched fields | Fields returned |
+| --- | --- | --- |
+| `patients` | `clients.read`, excluding billing-contact-only Accounting users as above. Matches clinic-tenant patient `microchip` or `rabies_tag`. | `id`, `client_id`, `name`, `species`, `microchip`, `rabies_tag`, `client_name`, `check_in_appointment` |
+| `inventory_items` | `catalog.manage`. Matches active-location catalog item `code` (SKU), `barcode`, or inventory `lot_number`. Stock counts are for the active location. | `id`, `code`, `name`, `category`, `track_stock`, `on_hand`, and `lot` (null or `{ id, lot_number, expires_on, on_hand }`) |
+
+`check_in_appointment` is null unless the staff member has `appointments.read` or `appointments.status` and the patient is on a booked or confirmed appointment today in the active location's time zone. One appointment is returned per patient: primary-patient bookings take priority, then earlier start times. The object contains `id`, `version`, `starts_at`, `status`, `reason`, `primary_patient_name`, and `is_shared_booking` (true when the matched patient is an additional pet). Lookup does not change appointment status. With `appointments.status`, the scan dialog checks in the chosen booking using `POST /appointments/:id/status` with `{ status: "checked_in", version }`.
+
 ## Clients, households, and patient lifecycle
 
 | Method and path | Permission | Request and response |

@@ -256,7 +256,7 @@ The demo sends sympathy cards only at staff request, with SMTP configured on the
 | LB-1 | Record in-house and reference lab orders (IDEXX, Antech, Zoetis or a custom provider), assign a doctor, track order status, and enter analyte results in the patient chart with reference ranges, abnormal/critical flags, and numeric trends. Direct analyzer/provider order transmission and result import remain integration work. | P1 |
 | LB-2 | Provide a pending results queue by assigned doctor, with clinic-wide, abnormal-only, and client follow-up views. Require `clinical.sign` and an Admin or Veterinarian role for sign-off. After review, allow staff with `clinical.write` to log client communication with channel, summary, author and time; logging does not send messages. | P1 |
 | LB-3 | Imaging: DICOM modality worklist and links/viewer into PACS for radiographs and ultrasound | P2 |
-| LB-4 | Hardware: receipt and label printers, barcode scanners, card terminals, scales (weight auto-capture) | P1 |
+| LB-4 | Use browser print layouts for 80 mm receipts and prescription labels alongside the PDF label. Support keyboard-wedge and manual exact identifier lookup for patient check-in and inventory, subject to staff permissions. Capture SOAP weight from compatible Web Serial scales in the clinic unit, with manual fallback. Physical card terminal integration remains unimplemented. | P1 |
 
 ### 4.11 Reporting and analytics
 
