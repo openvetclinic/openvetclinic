@@ -136,6 +136,8 @@ See [Offline schedule and check-in](Offline-Check-In) for the staff workflow.
 3. **Budget connections.** The API and worker each use a Node PostgreSQL pool. Each API also holds a dedicated connection for `LISTEN ovc_board`. Use a direct or session-mode endpoint for the API; transaction pooling cannot preserve its listener session.
 4. **Apply migrations.** Run `npm run db:migrate` from the release directory with the migration runner's `DATABASE_URL`. The runner takes an advisory lock and applies numbered SQL files in filename order in a transaction, tracking them in `public.schema_migration`. Do not run `npm run db:seed` on a non-demo database.
 
+When upgrading an existing clinic, schedule a maintenance window for [`073_hot_query_indexes.sql`](https://github.com/openvetclinic/openvetclinic/blob/main/database/073_hot_query_indexes.sql). The normal migration run applies it; no separate command is needed. These index builds can block writes to the affected appointment, invoice, and registry tables until the transaction completes.
+
 ### Bootstrap a new non-demo clinic
 
 Migrations create the schema but no clinic. After migrating a fresh database, open it with a PostgreSQL client such as `psql` with permission to insert into the identity tables. Replace the example names, IANA time zone, and currency code below, but keep the IDs: the application uses them for its single-clinic scope. Do not run this on an existing clinic database.

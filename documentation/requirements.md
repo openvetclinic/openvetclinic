@@ -403,7 +403,7 @@ The demo implements UX-8 for SOAP drafts when browser storage is available. Unsy
 | ID | Requirement |
 |---|---|
 | NF-1 | **Platform:** web app, responsive for tablet use in exam rooms and treatment area; current Chrome, Edge, Safari |
-| NF-2 | **Performance:** search results < 300 ms p95; page loads < 1.5 s p95; calendar for 15 providers renders < 1 s p95. The [local benchmark](../docs/wiki/Development.md#performance-and-workflow-benchmarks) enforces these budgets for a single user with 120 appointments on the measured day; it does not verify concurrent-user targets. |
+| NF-2 | **Performance:** search results < 300 ms p95; page loads < 1.5 s p95; calendar for 15 providers renders < 1 s p95. The [local browser benchmark](../docs/wiki/Development.md#performance-and-workflow-benchmarks) enforces these budgets for a single user with 120 appointments on the measured day. In the separate [50-user API benchmark](../docs/wiki/Development.md#50-user-load-test), paced global search and day-calendar p95 were 141 ms and 219 ms on a 4-CPU local host; with no pauses between actions, global search p95 rose to 658 ms. Browser page loads and calendar rendering under concurrent load, and performance on deployed infrastructure, remain unmeasured. |
 | NF-3 | **Availability:** 99.9% uptime; read-only offline mode for schedule and patient summaries during internet outages, with queued check-in. [Offline reads and queued arrivals](../docs/wiki/Offline-Check-In.md) are shipped; the uptime target still requires deployment monitoring. |
 | NF-4 | **Security:** TLS everywhere, encryption at rest, MFA, SSO (Google/Microsoft) optional, session timeout, least-privilege roles |
 | NF-5 | **Payments:** PCI DSS scope minimized by using a processor's hosted fields/terminals; never store raw card data |
@@ -412,7 +412,7 @@ The demo implements UX-8 for SOAP drafts when browser storage is available. Unsy
 | NF-8 | **Backups and recovery:** [Implemented logical backup, restore, measured drills, and a recovery hold](../docs/wiki/Backups-and-Recovery.md). Drills check charts, audit, billing, attachments, and duplicate prevention. Schedule daily backups, operate physical base backups and WAL archiving for PITR, and validate the production targets separately: RPO ≤ 15 min, RTO ≤ 4 h. |
 | NF-9 | **Accessibility:** WCAG 2.1 AA for staff and client-facing UI |
 | NF-10 | **Usability:** common tasks (book appointment, check in, check out with payment) in ≤ 3 screens; full keyboard shortcuts for front desk |
-| NF-11 | **Scalability:** support a clinic of up to 15 vets and 50 concurrent users; keep the data model location-aware so multi-location can be added later |
+| NF-11 | **Scalability:** support a clinic of up to 15 vets and 50 concurrent users; keep the data model location-aware so multi-location can be added later. The [local benchmark results](https://github.com/openvetclinic/openvetclinic/pull/98) show 50 concurrent staff, including 15 vets, completing the measured API workload without errors in both paced and saturated runs. |
 | NF-12 | **Auditability:** immutable audit trail for signed records, invoices, and controlled drugs |
 
 ## 7. Core data model (summary)

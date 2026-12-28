@@ -27,6 +27,7 @@ npm start
 - `066_staff_totp_mfa_and_record_sharing.sql` adds staff TOTP enrollment, challenges, recovery codes, and clinical record shares. `test/mfa-and-record-sharing.test.mjs` covers authentication, recovery hold, and the share lifecycle.
 - `071_stripe_checkout.sql` adds BYO Stripe Checkout tables (`billing.stripe_customer`, `billing.saved_payment_method`, `billing.payment_link`, `billing.stripe_checkout_session`, `billing.stripe_webhook_event`) and allows null `recorded_by` on webhook-credited `card_not_present` deposits.
 - `072_staff_oidc_sso.sql` adds optional staff OIDC SSO tables (`identity.oidc_provider`, `identity.staff_oidc_identity`, `identity.oidc_auth_state`).
+- `073_hot_query_indexes.sql` adds indexes for the appointment, invoice, and registry queries exercised by the [50-user load test](#50-user-load-test).
 - `npm run build` uses TypeScript and Vite. `npm start` serves the result; rebuild after modifying source. There is no `npm run dev` script.
 - `npm run reminders:work` runs separately from the API and checks for due preventive care recalls about once a minute. Review the [vaccines and recalls guide](Vaccines-and-Recalls) for on-demand processing and test delivery settings.
 - `DATABASE_URL` overrides the local Compose connection on loopback port 55432. The app defaults to `HOST=127.0.0.1` and `PORT=3000`; keep the demo on loopback. Compose stores data in a named volume. `docker compose stop` preserves it.
@@ -89,7 +90,7 @@ The Markdown report describes a single local user with browser caching disabled,
 
 ### 50-user load test
 
-With PostgreSQL running as above:
+With local or disposable PostgreSQL running as above (never use a production database):
 
 ```sh
 npm run build && npm run benchmark:load

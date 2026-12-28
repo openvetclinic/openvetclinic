@@ -13,6 +13,7 @@ flowchart LR
 ```
 
 - **Workspace search:** The palette filters commands in the browser and debounces nonblank record searches by 180 ms, canceling superseded requests. The API uses tenant-scoped registry queries and location-scoped invoices; each group contains at most eight results. Registry search also uses the invoice → visit → appointment relationship to find the billed client by exact invoice number when permitted. See [API](API#workspace-search).
+- **Hot queries:** Migration [`073_hot_query_indexes.sql`](https://github.com/openvetclinic/openvetclinic/blob/main/database/073_hot_query_indexes.sql) adds partial indexes for on-site and checked-out appointments, appointment lookups by client and patient, invoice posting-date lookups, and registry search indexes for email, rabies tags, and clients with extra contact fields or tags. It adds no tables or relationships. See the [50-user load test](Development#50-user-load-test).
 - **Appearance:** Migration `032_staff_theme_preference.sql` persists the light/dark preference on the staff record. Login and session reads return it. React sets `data-theme` on the root element; dark surface styles preserve the separate clinic branding variables set by `applyBranding()`.
 
 ## Public API and outbound webhooks
