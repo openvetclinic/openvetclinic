@@ -16,6 +16,12 @@ When a pet changes owners, its single-pet booked and confirmed appointments foll
 
 After check-in, **Visit notes** opens the clinical workspace. If you have task access but not clinical record access, the appointment instead offers **Staff tasks** to assign and complete visit follow-ups without opening the chart. See [Clinical workflows](Clinical-Workflows) for the task queue and [Status board](Status-Board) for check-in through checkout.
 
+## Check in from a scan
+
+With the online staff workspace open, scan a patient's microchip or rabies tag using a keyboard-wedge reader, or choose **Scan** and enter the exact identifier in [Scan lookup](Getting-Started#scan-an-exact-code). Review the patient and booking before choosing **Check in now**. The action requires appointment status permission and is offered for a booked or confirmed appointment today at the active clinic location.
+
+For a shared booking found through an additional pet, choose **Check in shared visit**; the visit record remains under the primary pet shown on the button. If no eligible appointment is returned, review the schedule and use the normal check-in workflow when appropriate.
+
 ## Multi-pet and video visits
 
 In **Book appointment** or **Reschedule**, choose the primary pet, then select **Additional pets** from the same client record. A visit can include up to ten pets; deceased pets and pets with overlapping appointments cannot be booked. The same selection works for recurring bookings. Schedule and the client portal list all booked pets, but visit notes and checkout still use the primary pet.

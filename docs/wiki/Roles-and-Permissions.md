@@ -90,6 +90,8 @@ The [command palette](Getting-Started#search-the-workspace) only offers screens 
 - `billing.read` allows invoice results in the palette and, with `clients.read`, invoice-number lookup in **Clients & pets**. Neither grants billing write access.
 - Accounting users without a patient-registry permission can search primary billing contacts only for client matches. They receive no pet results; their invoice results omit pet names and cannot match on them.
 
+[Scan lookup](Getting-Started#scan-an-exact-code) uses the same patient restriction and requires `catalog.manage` for inventory matches. An eligible appointment is visible with `appointments.read` or `appointments.status`; `appointments.status` is required to check in from the result.
+
 Any signed-in staff member can change their own [appearance preference](Account#appearance), regardless of branding permissions.
 
 [Inventory](Inventory) requires `catalog.manage` (Admin and Practice Manager by default). This covers viewing stock and recording movements, reading and managing vendor records and catalogs, configuring reorder rules and viewing suggestions, and creating, ordering, canceling, or receiving purchase orders. `catalog.read` alone does not grant access to purchasing. The stock report requires `reports.financial`, independently of inventory management. Recording a tracked vaccination and reading its available lots require `clinical.write`; recording or excluding completed charges requires `charges.write`.
@@ -196,7 +198,7 @@ Opening **CSV clinic import** requires `staff.manage`. Preview and apply require
 
 | Action | Required permissions | Default roles |
 | --- | --- | --- |
-| View prescriptions, use the dose calculator, or open PDF labels | `clinical.read` | Admin, Practice Manager, DVM, Technician |
+| View prescriptions, use the dose calculator, or print PDF or thermal labels | `clinical.read` | Admin, Practice Manager, DVM, Technician |
 | Issue a prescription | `clinical.sign` (the chart also requires `clinical.read`) | Admin, DVM |
 | Export the clinical record, including issued prescriptions | `clinical.read` and `clinical.export` | Admin, Practice Manager, DVM |
 | View the controlled-drug log | `controlled.read` | Admin, Practice Manager, DVM, Technician |

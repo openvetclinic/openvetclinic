@@ -61,6 +61,8 @@ After building, run `node --test test/oidc-sso.test.mjs` against disposable Post
 
 Run `node --test test/command-palette-dark-mode.test.mjs` after building to check preference validation and isolation, search permissions and matching, and registry invoice-match ranking.
 
+After building, run `node --test test/hardware.test.mjs` against disposable PostgreSQL. It covers scale frame parsing and unit normalization, keyboard-wedge burst detection, and authenticated exact scan lookups with permission, stock, and shared-booking check-in cases. The API uses `TEST_PORT + 97` (3098 by default). For a device smoke check, use the [scan workflow](Getting-Started#scan-an-exact-code) and [SOAP scale capture](Visit-Notes#capture-weight-from-a-scale), and preview the [receipt](Checkout#review-the-receipt-or-correct-a-posted-invoice) and [prescription label](Prescriptions-and-Controlled-Drugs#prescribe-from-the-patient-chart) on 80 mm paper. Automated tests do not exercise physical devices.
+
 Run `node --test test/purchasing.test.mjs` after building to check vendor catalogs, reorder suggestions by location, order status and permissions, and partial and full lot receiving. It uses `TEST_PORT + 17` (3018 by default).
 
 Run `node --test test/staff-workforce.test.mjs` after building to check credential and skill access, expiry alerts, request approvals and appointment flags, stale swaps, time clock actions, and payroll CSV permissions. It uses `TEST_PORT + 41` (3042 by default).

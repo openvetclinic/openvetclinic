@@ -4,6 +4,10 @@ Use **Inventory** to check stock by lot and location, or **Reports → Stock rep
 
 The Inventory tabs are **Stock on hand**, **Reorder & par levels**, **Purchase orders**, and **Vendors**. Select the **Stock location** before checking balances, configuring reorder rules, or working with an order. Vendors are shared across the clinic; their product mappings belong to the active catalog.
 
+## Look up a product or lot by scan
+
+Choose **Scan** in the staff header, or use a [keyboard-wedge scanner](Getting-Started#scan-an-exact-code) to find an exact product barcode, SKU, or lot number. With `catalog.manage`, the results show the product and stock on hand at your active location. A matched lot also shows its balance and expiry date, if recorded. Check the product as well as the lot number: the same lot number can match more than one product. Use **Open inventory** to continue; scanning does not change stock.
+
 ## Set up a product or bundle
 
 - In [Price catalog](Price-Catalog), choose **New item** for a new product, or open an existing product and choose **Item details**. Enable **Track inventory** under **Inventory & cost**. Enter its **Dispense unit** (for example, dose), optional barcode and purchase unit (for example, box), and the number of dispense units in each purchase unit. A box of ten doses adds ten doses when received. Barcodes must be unique within the catalog location.

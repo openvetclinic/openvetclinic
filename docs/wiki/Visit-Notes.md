@@ -42,6 +42,14 @@ Under **Vitals**, the temperature field shows the normal rectal reference range 
 
 To issue a prescription or calculate a dose, open the patient chart rather than the SOAP note. See [Prescriptions and controlled drugs](Prescriptions-and-Controlled-Drugs).
 
+## Capture weight from a scale
+
+While editing an unsigned SOAP note, find **Weight** under **Vitals** and select **Capture from scale**. In a browser that supports Web Serial (on HTTPS or localhost), choose the scale's serial port when prompted. Use a compatible scale that sends text readings at 9600 baud, with each reading ending in a carriage return or newline.
+
+The app waits up to eight seconds for a valid stable-format reading in `kg`, `lb`/`lbs`, `g`, or `oz`. It normalizes the reading to kilograms for the record and fills the editable Weight field in the clinic's configured unit (kg or lb). Check the value before signing. To take another reading while the scale is connected, select **Capture from scale** again. Use **Disconnect scale** when finished.
+
+If the browser or device is unsupported, permission is denied, the scale disconnects, or a valid in-range reading does not arrive, type the weight manually in the unit shown beside the field.
+
 ## Dictation and AI SOAP drafts
 
 In a browser that supports the Web Speech API, focus a visible editable text field and choose **Dictate** in the top bar. Use the inline dictation buttons to speak directly into a SOAP section, an addendum, or the **Visit dictation / transcript** field. Grant microphone access when prompted and stop dictation when finished. Check the inserted text. If browser support or microphone access is unavailable, type or paste instead.

@@ -152,6 +152,13 @@ flowchart LR
 | Pet insurance | Authorized staff download a claim form and share it outside the app. There is no insurer submission or direct-pay adapter. Claim state stays separate from the invoice ledger (BL-10). |
 | Public integrations | Scoped keys authorize selected versioned REST operations. Outbound webhooks send event and record IDs plus event-specific fields, not full patient or payment records. Bulk CSV import does not emit per-row events. |
 
+### Implemented browser hardware workflows
+
+- **Printing:** `web/thermal-print.tsx` renders an on-demand print sheet for a posted receipt or issued prescription. The `@media print` rules in `web/style.css` hide other workspace content and size the active sheet for 80 mm paper. The browser print dialog handles printer and paper selection; the API's PDF prescription label remains available separately.
+- **Scanning:** The staff shell detects rapid keyboard-wedge bursts outside editable fields and open dialogs. Manual **Scan** uses the same session-authenticated `GET /api/v1/search/scan?code=…`: trimmed, case-insensitive exact matches for patient `microchip` and `rabies_tag` and inventory `code` (SKU), `barcode`, and `lot_number`. Patient matching is tenant scoped and respects registry permissions; inventory requires `catalog.manage` and is location scoped. If a permitted patient match includes an eligible same-day appointment, staff with `appointments.status` can check it in via the regular versioned status write.
+- **Weight capture:** Web Serial connects to a compatible 9600-baud scale from editable SOAP vitals. The browser parses carriage-return or newline-delimited positive readings in `kg`, `lb`/`lbs`, `g`, or `oz`, normalizes to kilograms, and fills the draft's weight field in the clinic unit. Manual entry remains available if capture cannot be used.
+- **Card terminals:** No physical terminal integration. Staff record payments made externally; optional hosted Stripe Checkout is separate.
+
 ### Implemented public API authorization and webhook delivery
 
 Staff issue, rotate, and revoke keys in **Administration → Integrations**. An API key is bound to a tenant and location; PostgreSQL stores its SHA-256 hash, display prefix, scopes, and optional expiry. On public routes the API looks up the hash within that scope, checks expiry and revocation, then checks the route scope. It audits allowed and denied decisions for recognized keys without storing the supplied credential.
@@ -824,6 +831,12 @@ flowchart LR
     Search -->|"billing.read; location scope"| Billing[("Invoices linked to visit and appointment")]
     Clients -->|"clients.read"| Contacts
     Clients -->|"billing.read; exact invoice number"| Billing
+    Scan["Scan lookup: wedge or manual"] -->|"Exact code"| ScanAPI["GET /api/v1/search/scan"]
+    ScanAPI -->|"clients.read; registry restrictions"| Contacts
+    ScanAPI -->|"catalog.manage; location scope"| Stock[("Catalog and inventory lots")]
+    ScanAPI -->|"appointments.read or appointments.status"| Appointments[("Eligible appointments today")]
+    Scan -->|"Check in with appointments.status"| Status["POST /api/v1/appointments/:id/status"]
+    Scan -->|"No match: Search workspace"| Palette
 ```
 
 For search performance, use indexed lookup fields for normalized identifiers, tenant-scoped trigram indexes for partial names, and full-text indexes where appropriate.

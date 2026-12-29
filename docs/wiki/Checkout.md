@@ -20,7 +20,7 @@ Finalizing checkout with a catalog item that has an active [recall rule](Vaccine
 
 After an [ownership transfer](Clients-and-Pets#transfer-ownership), past visits and billing stay with the original owner. For an appointment moved to the new owner, obtain a new approval before using an estimate; the old approval remains in estimate history but cannot authorize the new owner's charges.
 
-Record cash, check, external terminal or card payments, and gift cards only after receiving them outside OpenVetClinic. When the clinic configures [optional BYO Stripe Checkout](Client-Portal#pay-an-invoice-or-save-a-card), clients can pay open invoices online from the [Client portal](Client-Portal) or via a staff-generated [Text-to-pay link](#text-to-pay-links), and signed Stripe webhooks reconcile those `card_not_present` payments into the ledger automatically. External refunds must still be issued in Stripe or your payment processor and recorded in the clinic ledger. Never enter card numbers or other card details.
+Physical card terminals are not integrated. Record cash, check, external terminal or card payments, and gift cards only after receiving them outside OpenVetClinic. When the clinic configures [optional BYO Stripe Checkout](Client-Portal#pay-an-invoice-or-save-a-card), clients can pay open invoices online from the [Client portal](Client-Portal) or via a staff-generated [Text-to-pay link](#text-to-pay-links), and signed Stripe webhooks reconcile those `card_not_present` payments into the ledger automatically. External refunds must still be issued in Stripe or your payment processor and recorded in the clinic ledger. Never enter card numbers or other card details.
 
 ## Text-to-pay links
 
@@ -44,6 +44,8 @@ The posted receipt shows included units and savings on each discounted line. Voi
 ## Review the receipt or correct a posted invoice
 
 Select **Receipt** on the checked-out visit, or open the invoice from the client's **Account & Ledger**. It shows the posted charges, the balance due, and payment and correction entries. Use **Record additional payment** if the client pays the remaining balance later.
+
+To print on a thermal printer, choose **Print 80mm receipt** on the posted receipt. This opens the browser print dialog with a receipt layout sized for 80 mm paper, separate from the checkout screen. Select your printer and 80 mm paper in the dialog or printer driver. Check the preview and turn off browser headers and footers if they appear. Printing does not post or record a payment.
 
 ![A paid invoice showing the bundle's separate exam and vaccine lines and recorded payment](images/checkout.jpg)
 
