@@ -10,6 +10,19 @@ The setting is per clinic location and requires `integrations.manage`. The saved
 
 Before enabling generation, approve the provider's handling of clinical data. The server sends the clinician's transcript, visit type, species/breed, and weight or vitals when available. The database retains generated drafts and transcripts even if the drafts are discarded. See the [deployment rules](Admin-Deployment#configure-ai-soap-scribe) and [clinician review workflow](Visit-Notes#dictation-and-ai-soap-drafts).
 
+## Connect an imaging PACS
+
+The PACS connection is optional and off by default. Use your own Orthanc server with its DICOMweb plugin, or another server that supports DICOMweb search (QIDO-RS) and retrieval (WADO-RS). Uploaded `.dcm` attachments [work without it](Labs-and-Attachments#view-a-dicom-file).
+
+1. In **Administration → Integrations → Imaging PACS (optional)**, enter the **DICOMweb root URL** (for Orthanc, usually ending in `/dicom-web`). Do not include credentials, a query string, or a fragment.
+2. Choose **None**, **Username and password**, or **Bearer token** authentication. Use a read-only PACS account: OpenVetClinic only reads.
+3. Select **Enable PACS**, then **Save PACS settings**.
+4. Select **Test connection**, which runs a one-result study search.
+
+The setting applies to one clinic location and requires `integrations.manage`. The password or token is encrypted with AES-256-GCM and never shown again. Leave it blank to keep it; changing the URL, authentication type, or username discards the saved value, so enter it again. To disconnect, clear **Enable PACS** and save. Study links remain, but images cannot be viewed until a PACS is enabled.
+
+By default only public HTTPS servers are reachable. A PACS on the clinic network, or any plain HTTP URL, needs the server operator to set [`PACS_ALLOW_PRIVATE_NETWORK=1`](Admin-Deployment#configure-an-imaging-pacs).
+
 ## Create and maintain API keys
 
 1. In **API keys**, choose **Create API key**, enter a name and optional description, and select only the [scopes](API#public-integrations) the system needs. Set an expiry when access is time-limited.

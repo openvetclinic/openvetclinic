@@ -146,7 +146,7 @@ Owners submit feedback or unsubscribe from marketing email using a signed link w
 
 ## Integration management
 
-The [Integrations](Integrations) screen and `/api/v1/integrations/*` require `integrations.manage` (**Manage API keys & webhooks**). Admin has it by default; the default Practice Manager role does not. This permission allows staff to issue, rotate, and revoke API keys, manage webhook subscriptions, signing secrets, and delivery retries, and configure and test the [AI SOAP Scribe](Integrations#configure-ai-soap-scribe). It does not substitute for a scoped API key on [public integration routes](API#public-integrations).
+The [Integrations](Integrations) screen and `/api/v1/integrations/*` require `integrations.manage` (**Manage API keys & webhooks**). Admin has it by default; the default Practice Manager role does not. This permission allows staff to issue, rotate, and revoke API keys, manage webhook subscriptions, signing secrets, and delivery retries, and configure and test the [AI SOAP Scribe](Integrations#configure-ai-soap-scribe) and [imaging PACS](Integrations#connect-an-imaging-pacs). It does not substitute for a scoped API key on [public integration routes](API#public-integrations).
 
 ## Compliance and privacy
 
@@ -247,6 +247,16 @@ For [labs and attachments](Labs-and-Attachments), the existing clinical permissi
 | `clinical.write` | Create lab orders, update their status, enter results, and log client follow-up after sign-off; upload or delete attachments | Admin, Veterinarian, Veterinary Technician |
 | `clinical.sign` and Admin or Veterinarian role | Sign off on a resulted lab order; granting the permission to another role does not allow sign-off | Admin, Veterinarian |
 | `clinical.write` and Admin or Veterinarian role | Send email or SMS follow-up after sign-off | Admin, Veterinarian |
+
+## Imaging
+
+[Imaging](Labs-and-Attachments#imaging) uses the clinical permissions. DICOM attachments follow the lab and attachment rules above; only signed-in staff with `clinical.write` can upload the 32 MB files.
+
+| Permission | Actions | Default roles |
+| --- | --- | --- |
+| `clinical.read` | Open the **Imaging worklist** and patient **Imaging** tab; view linked PACS studies and images | Admin, Practice Manager, Veterinarian, Veterinary Technician |
+| `clinical.write` | Request and cancel imaging; search the PACS; link and unlink studies | Admin, Veterinarian, Veterinary Technician |
+| `integrations.manage` | Configure and test the PACS connection | Admin |
 
 ## Accounts Receivable permissions
 

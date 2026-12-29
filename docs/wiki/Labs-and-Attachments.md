@@ -1,5 +1,7 @@
 # Labs and attachments
 
+This page also covers [DICOM files and imaging](#imaging), including the optional PACS connection.
+
 Open the **Patient chart** from **Clients & pets** or a checked-in visit. The **Labs** tab shows lab orders, analyte results, review status, and trends. The chart summary shows up to three recent lab orders, with returned results ahead of orders that have no results yet.
 
 ## Place an order and enter results
@@ -29,9 +31,47 @@ The default flag compares the numeric value with any supplied numeric limits and
 
 - Open **Attachments** in a checked-in visit to upload or view files for that appointment. Open **Attachments** in the patient chart for all of the patient's files at the clinic, including files not tied to a visit. Attachments also appear in the chart timeline.
 - Select **Upload attachment**, enter a title, choose a category (Photo, PDF, Lab report, Radiograph, Consent, or Other), and add optional notes. Choose a file or select **Capture from camera** on a supported device to request its rear camera.
-- Upload JPEG, PNG, WebP, or PDF files up to **4 MB** each (4,194,304 file bytes). The server checks that the file matches its declared type. Radiographs can be attached in a supported format; this is not a DICOM viewer or PACS integration.
+- Upload JPEG, PNG, WebP, or PDF files up to **4 MB** each (4,194,304 file bytes). Signed-in staff can also upload DICOM files (`.dcm` or `.dicom`) up to **32 MB**; [client portal uploads](Client-Portal) do not accept DICOM. The server checks that the file matches its declared type. **Capture from camera** produces ordinary images, not DICOM.
 - Use **Preview** or **Download** to access the file. Uploading and deleting require `clinical.write`; viewing the list or file requires `clinical.read`.
 
 ![Upload clinical attachment dialog with file picker and Capture from camera control](images/clinical-attachments.png)
 
 See [Roles and permissions](Roles-and-Permissions) and the [API reference](API#lab-orders-and-results).
+
+## Imaging
+
+### View a DICOM file
+
+Choose **Preview** on a `.dcm` attachment. The viewer runs in the browser with no plug-in, library, or PACS.
+
+| Control | Action |
+| --- | --- |
+| **Window/level** | Drag left or right to change window width, and up or down to change window level. Sliders do the same. Grayscale images only. |
+| **Pan** | Select it, then drag the image. |
+| **Zoom +**, **Zoom −**, mouse wheel | Zoom between 20% and 2,000%. |
+| **Invert** | Invert the displayed image. |
+| **Reset** | Restore zoom, position, inversion, and the image's starting window. |
+| **Frame** slider | Move through a multi-frame file. |
+
+A side panel lists the tags present in the file, such as patient name and ID, study date, modality, accession number, descriptions, image size, pixel spacing, and transfer syntax. Check that they match the chart: uploading does not verify them against the patient.
+
+The viewer displays uncompressed and baseline-JPEG images, up to 8,192 pixels on each side. For other compressed formats (such as JPEG 2000 or JPEG-LS) or unsupported pixel formats, it explains why and you can **Download** the file instead. Deflated files cannot be opened in the viewer. The viewer is for reference and is not a calibrated diagnostic workstation.
+
+### Request imaging
+
+1. Open **Patient chart → Imaging**. Under **Imaging worklist**, choose a modality, describe the study requested, and select **Request imaging**. The request gets an accession number beginning `OVC`; enter it on the imaging equipment so the study can be matched later.
+2. Open requests for all patients appear under **Imaging worklist** in the staff sidebar. Select **Open patient imaging** to return to the chart. **Cancel request** removes an open request from the worklist.
+
+This is a worklist inside OpenVetClinic. It does not send orders to modalities or serve a DICOM Modality Worklist, and it creates no charge. Requests can be recorded without a PACS.
+
+### Find, link, and view PACS studies
+
+An administrator must first [connect a PACS](Integrations#connect-an-imaging-pacs). Without one, the **Imaging** tab says **No PACS is connected** and uploaded DICOM files remain viewable under **Attachments**.
+
+1. In **Patient chart → Imaging → Find PACS studies**, search by patient name, PACS patient ID, accession number, or study date. Enter at least one; wildcard characters are ignored, and up to 50 studies are returned.
+2. Check the patient details on the result, then select **Link to** the patient. To complete a particular request, choose it under **Link to worklist request** first. Otherwise a request with the same accession number is completed automatically.
+3. Under **Imaging studies**, select **View images**. Use the **Image** slider to move through the study, or **Download** the current `.dcm` file.
+
+A study can be linked to only one patient at the clinic. **Unlink** removes the link, not the images in the PACS, and reopens a completed request that has no other linked study. The browser never connects to the PACS: the API retrieves each image after checking the staff session and the patient's link.
+
+See [Roles and permissions](Roles-and-Permissions#imaging) and the [API reference](API#imaging-and-pacs).

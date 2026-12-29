@@ -4,7 +4,7 @@ Open **Backups & Recovery** in the staff sidebar. With `compliance.read`, review
 
 ## Back up and test a restore
 
-Use `npm run db:backup` for a PostgreSQL custom-format logical dump and paired manifest. The manifest records the snapshot time, database version, WAL LSN, size, SHA-256 digest, and attachment count and bytes. Keep the dump and manifest together in restricted, encrypted storage. Clinical attachment contents are in PostgreSQL. Schedule backups externally and use separate physical base backups and WAL archiving for point-in-time recovery (PITR).
+Use `npm run db:backup` for a PostgreSQL custom-format logical dump and paired manifest. The manifest records the snapshot time, database version, WAL LSN, size, SHA-256 digest, and attachment count and bytes. Keep the dump and manifest together in restricted, encrypted storage. Clinical attachment contents, including DICOM files, are in PostgreSQL. Images in a connected [PACS](Integrations#connect-an-imaging-pacs) are not; back up the PACS separately. Schedule backups externally and use separate physical base backups and WAL archiving for point-in-time recovery (PITR).
 
 Use `npm run db:restore -- FILE.dump --target-database NAME` for a verified restore to a private target, or `npm run db:recovery-drill` to take a fresh backup, restore it into an isolated database, check it, and remove the scratch database. Follow the [operator runbook](Admin-Deployment#backups-and-upgrades) for storage, compatible PostgreSQL tools, credentials, a scratch target, and reconciliation. Do not connect the scratch copy to live providers.
 

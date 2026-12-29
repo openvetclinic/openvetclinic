@@ -20,6 +20,8 @@ Enter the clinic’s jurisdiction, retention periods, and policy notes in **Rete
 
 The two-year controlled-drug minimum reflects the US DEA floor; local rules may require longer periods. The policy informs deletion review, including medical retention based on the record date or a later visit. It does not schedule automatic purges. Signed and otherwise immutable records remain protected even after a configured period expires.
 
+Imaging requests and linked PACS studies count toward medical retention, and DICOM attachments are retained like other attachments. Anonymization does not remove them or edit the names embedded in DICOM files or held in the PACS. The subject-data JSON export does not include imaging requests or study links, and neither it nor anonymization contacts the PACS. Handle PACS retention, access, and erasure requests in the PACS.
+
 ## Legal holds
 
 Use **Place legal hold** with a case reference, reason, and **Client**, **Patient**, or **Clinic** scope. An applicable active hold blocks anonymization, including a patient hold tied to a previous booking or ownership history. Client and patient merges preserve holds on the surviving records and keep privacy requests linked to the surviving client.

@@ -55,6 +55,49 @@ Migration `database/048_public_api_webhooks.sql` adds `integrations.api_key`, `i
 
 See [Integrations](Integrations) for staff setup, [API](API#public-integrations) for routes and signature details, and the [architecture proposal](https://github.com/openvetclinic/openvetclinic/blob/main/documentation/architecture.md#implemented-integration-relationships) for the ER diagram.
 
+## Imaging
+
+Migration `075_dicom_imaging_pacs.sql` allows `application/dicom` attachments up to 32 MB and adds location-scoped `integrations.pacs_config`, `clinical.imaging_order`, and `clinical.imaging_study`. OpenVetClinic stores study identifiers and descriptions for linked PACS studies, not their images. `shared/dicom.ts` parses files and `web/dicom-viewer.tsx` renders them on a browser canvas, with no added dependencies.
+
+```mermaid
+flowchart LR
+    Files["Attachments: staff .dcm upload"] --> API["NestJS API"]
+    API --> DB[("PostgreSQL")]
+    Chart["Imaging tab and worklist"] --> API
+    Settings["Administration → Integrations"] -->|"integrations.manage"| API
+    API -->|"DICOMweb search and retrieval"| PACS["Optional clinic PACS"]
+    API -->|"Authenticated DICOM bytes"| Viewer["Browser DICOM viewer"]
+```
+
+```mermaid
+sequenceDiagram
+    actor Staff
+    participant Browser
+    participant API as Imaging API
+    participant DB as PostgreSQL
+    participant PACS as Clinic PACS
+    Staff->>Browser: Search for a study
+    Browser->>API: GET /imaging/studies
+    API->>PACS: QIDO-RS study search
+    API-->>Browser: Matching studies
+    Staff->>Browser: Link to patient
+    Browser->>API: POST /patients/:patientId/imaging/studies
+    API->>PACS: Re-read study details by UID
+    API->>DB: Store link, complete request, audit
+    Staff->>Browser: View images
+    Browser->>API: GET the linked study instances
+    API->>DB: Check permission and patient link
+    API->>PACS: QIDO-RS instance search
+    API-->>Browser: Instance list
+    Browser->>API: GET one instance
+    API->>DB: Check permission and patient link
+    API->>PACS: WADO-RS retrieve
+    API->>DB: Audit image view
+    API-->>Browser: application/dicom
+```
+
+The API validates the destination on every PACS request and does not follow redirects; private networks require [operator opt-in](Admin-Deployment#configure-an-imaging-pacs). Patient merges move imaging requests and study links, and they count toward medical retention. See [API](API#imaging-and-pacs) and the [ER diagram](https://github.com/openvetclinic/openvetclinic/blob/main/documentation/architecture.md#shipped-imaging-and-pacs-schema).
+
 ## Compliance and privacy
 
 The [Compliance & Privacy workspace](Compliance-and-Privacy) uses the staff-only [compliance API](API#compliance-and-privacy). Migration `database/050_compliance_retention_privacy.sql` creates `compliance.retention_policy`, `checklist_item`, `legal_hold`, `incident`, and `privacy_request`. The database seeds policy and checklist rows per location.
