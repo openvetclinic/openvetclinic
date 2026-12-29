@@ -77,6 +77,8 @@ Client and patient data is tenant-scoped; appointments and invoices are scoped t
 | `POST /integrations/webhooks/deliveries/:id/retry` | Makes a failed or scheduled retry due immediately, unless an attempt is in flight. A failed delivery gets a fresh attempt budget; an already scheduled retry retains its attempt count. |
 | `POST /integrations/webhooks/deliveries/process` | Requests a pass over due deliveries and returns the number processed. Automatic delivery does not require calling this route. |
 
+The [PACS settings routes](#imaging-and-pacs) use the same permission.
+
 Key lifecycle actions and webhook administration actions are audited.
 
 ### Webhook receivers
@@ -747,11 +749,33 @@ Each analyte requires `analyte_code`, `analyte_name`, and a numeric or text valu
 | Method and path | Permission | Behavior |
 | --- | --- | --- |
 | `GET /patients/:patientId/attachments` | `clinical.read` | Lists metadata, not content. Filter by `?appointment_id=<id>` for a visit's attachments. |
-| `POST /patients/:patientId/attachments` | `clinical.write` | Uploads a file. Send `title`, `category`, `file_name`, `mime_type` and `content_base64` (without a data URL prefix). Optional: `notes`, `appointment_id`, `visit_id`, `lab_order_id`. Linked records must belong to the patient in the clinic scope. |
+| `POST /patients/:patientId/attachments` | `clinical.write` | Uploads a file, including DICOM. Send `title`, `category`, `file_name`, `mime_type` and `content_base64` (without a data URL prefix). Optional: `notes`, `appointment_id`, `visit_id`, `lab_order_id`. Linked records must belong to the patient in the clinic scope. |
 | `GET /patients/:patientId/attachments/:attachmentId/content` | `clinical.read` | Returns decoded file bytes with the validated MIME type and an inline filename. |
 | `DELETE /patients/:patientId/attachments/:attachmentId` | `clinical.write` | Deletes the attachment and records an audit event. |
 
-Categories are `photo`, `pdf`, `lab_report`, `radiograph`, `consent` and `other`. Uploads are limited to **4 MB decoded** (4,194,304 bytes). The API validates base64 and checks the file signature against the declared MIME type: `image/jpeg`, `image/png`, `image/webp`, or `application/pdf`. The server-wide JSON request body limit is **6 MB** (`6mb` in Express), which allows for base64 overhead.
+Categories are `photo`, `pdf`, `lab_report`, `radiograph`, `consent` and `other`. Uploads are limited to **4 MB decoded** (4,194,304 bytes), except `application/dicom`, which staff may upload up to **32 MB decoded** (33,554,432 bytes). The API validates base64 and checks the file signature against the declared MIME type: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`, or `application/dicom` (the `DICM` marker after the 128-byte preamble). The server-wide JSON request body limit is **6 MB** (`6mb` in Express). This staff upload route accepts bodies up to **44 MB** when the session has `clinical.write`. [Portal uploads](#client-portal) keep the 4 MB limit and do not accept DICOM.
+
+## Imaging and PACS
+
+Staff session routes; paths are relative to `/api/v1`. Public API keys do not grant access.
+
+| Method and path | Permission | Behavior |
+| --- | --- | --- |
+| `GET /integrations/pacs` | `integrations.manage` | Returns `enabled`, `base_url`, `auth_type`, `username`, `has_secret`, and `private_network_allowed`, never the secret. |
+| `PUT /integrations/pacs` | `integrations.manage` | Saves `enabled`, `base_url`, `auth_type` (`none`, `basic`, `bearer`), `username`, and optional `secret`. |
+| `POST /integrations/pacs/test` | `integrations.manage` | Searches for one study with the saved settings. Returns `{ "ok": true }`. |
+| `GET /imaging/status` | `clinical.read` | Returns `{ "pacs": boolean }`, whether a PACS is enabled. |
+| `GET /imaging/worklist` | `clinical.read` | Lists open requests at the clinic location. |
+| `GET /imaging/studies` | `clinical.write` | Searches the PACS by `patient_name`, `patient_id`, `accession_number`, and/or `study_date` (`YYYY-MM-DD`). At least one is required; up to 50 results. |
+| `GET /patients/:patientId/imaging` | `clinical.read` | Returns the patient's `orders` and linked `studies`. |
+| `POST /patients/:patientId/imaging/orders` | `clinical.write` | Requests imaging with `modality` (`DX`, `CR`, `US`, `CT`, `MR`, `XA`, `IO`, `OT`) and `description`. The server assigns the accession number. |
+| `POST /patients/:patientId/imaging/orders/:orderId/cancel` | `clinical.write` | Cancels an open request. |
+| `POST /patients/:patientId/imaging/studies` | `clinical.write` | Links `study_instance_uid`, with optional `order_id` to complete. Study details are read from the PACS. Returns 409 if already linked. |
+| `DELETE /patients/:patientId/imaging/studies/:studyId` | `clinical.write` | Unlinks a study and reopens its request if no other study is linked to it. |
+| `GET /patients/:patientId/imaging/studies/:studyId/instances` | `clinical.read` | Lists `series_uid`, `sop_uid`, and `number` for the linked study. |
+| `GET /patients/:patientId/imaging/studies/:studyId/series/:seriesUid/instances/:sopUid` | `clinical.read` | Proxies one image as `application/dicom`, asking the PACS for uncompressed pixels and falling back to the stored syntax. |
+
+PACS requests are made by the server with a 20-second timeout and do not follow redirects. Proxied images are limited to 32 MB. A disabled connection returns 409 for search, link, and image routes; an unreachable or invalid PACS response returns 502. Changes, searches, the worklist, patient imaging, and image views are audited.
 
 ## Chart and record export
 

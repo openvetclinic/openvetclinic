@@ -48,3 +48,4 @@ Clinic staff process requests from the [Refill queue](Prescriptions-and-Controll
 
 - In **Messages**, write a non-urgent message and optionally select a pet. Choose **Send message**, then use **Refresh messages** to check for a reply. Call the clinic for urgent concerns.
 - In **Documents**, select a pet and upload a JPEG, PNG, WebP, or PDF up to 4 MB. The file appears in the pet's clinical attachments for staff. The portal lists uploads from your household; it does not show staff-uploaded files.
+- DICOM (`.dcm`) files cannot be uploaded through the portal. Send radiographs to clinic staff.

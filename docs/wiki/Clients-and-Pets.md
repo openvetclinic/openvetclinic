@@ -85,6 +85,8 @@ Both kinds of merge preserve communication history and intake records on the ret
 
 Merges also preserve CSV source-ID links and wellness enrollment history; conflicting enrollments must be resolved first. A patient merge moves insurance policies to the retained chart and keeps existing invoice claims.
 
+A patient merge also moves imaging requests and linked PACS studies to the retained chart, along with DICOM attachments. It does not change patient details inside DICOM files or the PACS.
+
 ## Transfer ownership
 
 An ownership transfer revokes existing [clinical record links](Clinical-Workflows#share-a-patient-record) for that patient.

@@ -83,7 +83,7 @@ Configure the proxy to:
 - Terminate HTTPS and keep Node bound privately. Use its default loopback binding when the proxy is on the same host; otherwise restrict access to the private upstream.
 - Overwrite client-supplied `X-Forwarded-Proto` with `https` on HTTPS requests. The application uses it to set the session cookie's `Secure` attribute.
 - Preserve streaming at `/api/v1/board/events`: disable response buffering and use a read timeout longer than the stream's 15-second periodic events.
-- Allow 6 MB JSON request bodies for uploads. The app accepts attachments up to 4 MB before base64 encoding.
+- Allow 6 MB JSON request bodies for uploads, and 44 MB on `POST /api/v1/patients/:patientId/attachments` for staff DICOM uploads (for nginx, `client_max_body_size`). Other attachments, including portal uploads, remain limited to 4 MB before base64 encoding; DICOM files to 32 MB.
 - Redact token-bearing paths in access logs: `/api/v1/appointment-messages/manage/:token`, `/api/v1/appointment-messages/unsubscribe/:token`, `/api/v1/client-discharge/:token`, `/api/v1/intake/:token`, `/api/v1/shared-records/:token` (including its download subpaths), and `/api/v1/pay/:token` (including its subpaths such as `/checkout`). Do not cache shared record or payment-link responses.
 - Forward the unmodified raw JSON body and `Stripe-Signature` header to `POST /api/v1/webhooks/stripe` if BYO Stripe Checkout is enabled.
 
@@ -108,6 +108,8 @@ See [Offline schedule and check-in](Offline-Check-In) for the staff workflow.
 | `OVC_AI_ALLOW_LOOPBACK` | API | Unset | Local testing only: `1` permits literal `127.0.0.1` and `[::1]` provider endpoints, including HTTP. |
 | `OIDC_CALLBACK_ORIGIN` | API | `APPOINTMENT_MESSAGE_ORIGIN` | Public HTTPS origin (no path, query, or fragment) for `/api/v1/auth/oidc/callback`. Required in production to enable staff OIDC SSO; loopback HTTP is allowed outside production. |
 | `OIDC_ENCRYPTION_KEY` | API | `SESSION_SECRET` if set; development-only fallback outside production | Dedicated stable secret used with AES-256-GCM to encrypt saved OIDC client secrets. Required (or `SESSION_SECRET`) in production before saving a confidential client secret; keep consistent across API instances and restores. |
+| `PACS_ENCRYPTION_KEY` | API | `SESSION_SECRET` if set; development-only fallback outside production | Dedicated stable secret used with AES-256-GCM to encrypt the saved PACS password or token. Required (or `SESSION_SECRET`) in production before saving one; keep consistent across API instances and restores. If changed or lost, save the credential again. |
+| `PACS_ALLOW_PRIVATE_NETWORK` | API | Unset | `1` lets the API reach a PACS on a private or loopback address, over HTTP or HTTPS. Otherwise only public HTTPS addresses are allowed. |
 | `STRIPE_SECRET_KEY` | API | Unset | Clinic BYO Stripe secret or restricted key (`sk_live_…` / `rk_live_…`; test keys require `STRIPE_ALLOW_TEST_MODE=true` in production). Online payments remain disabled when unset. |
 | `STRIPE_WEBHOOK_SECRET` | API | Unset | Stripe webhook endpoint signing secret (`whsec_…`) for `POST /api/v1/webhooks/stripe`. Required with `STRIPE_SECRET_KEY` and an origin to enable live Stripe Checkout. |
 | `STRIPE_CHECKOUT_ORIGIN` | API | `PORTAL_ORIGIN` then `APPOINTMENT_MESSAGE_ORIGIN` | Public HTTPS origin for Stripe Checkout return/cancel URLs and text-to-pay links (`/#pay/<token>`). |
@@ -286,6 +288,18 @@ Apply `database/072_staff_oidc_sso.sql` with `npm run db:migrate`. OIDC SSO is o
 - Set a stable `OIDC_ENCRYPTION_KEY` (or `SESSION_SECRET`) on every API instance before saving an OIDC client secret in production. Keep the secret separate from database backups.
 - The OIDC issuer, discovery document, token endpoint, and JWKS URI must use HTTPS at public addresses (private/reserved addresses are blocked; loopback HTTP is permitted only when `NODE_ENV !== 'production'`). Run **Test Discovery** before enabling SSO.
 - Require MFA in your identity provider for SSO users. If a staff member has local TOTP enrolled and the ID token's `amr` claim does not assert MFA, OpenVetClinic requires local TOTP or a recovery code before issuing a session. Enable **Auto-link by verified email** only if the provider verifies and controls staff email addresses; otherwise link staff manually by `sub`. Local email/password and TOTP sign-in remain available as a fallback.
+
+## Configure an imaging PACS
+
+Run `npm run db:migrate` to apply [`database/075_dicom_imaging_pacs.sql`](https://github.com/openvetclinic/openvetclinic/blob/main/database/075_dicom_imaging_pacs.sql) before starting the upgraded API. It allows DICOM attachments and adds the PACS configuration, imaging request, and study link tables. [DICOM upload and viewing](Labs-and-Attachments#imaging) need no further configuration.
+
+The PACS connection is optional. Bring your own Orthanc (with the DICOMweb plugin) or other DICOMweb server, then [configure it in Administration → Integrations](Integrations#connect-an-imaging-pacs).
+
+- The API makes every PACS request; browsers need no route to the PACS. Allow the API to resolve and reach it.
+- To prevent server-side request forgery, the API by default connects only to public HTTPS addresses. A private-network address is refused when the request is made, even if the URL was saved.
+- Set `PACS_ALLOW_PRIVATE_NETWORK=1` for a PACS on the clinic network. It additionally permits HTTP or HTTPS to a host when every address it resolves to is loopback or private (`10/8`, `100.64/10`, `127/8`, `172.16/12`, `192.168/16`, `::1`, `fc00::/7`). Public servers still require HTTPS, and link-local addresses stay blocked. Use it only when everyone with `integrations.manage` may direct the server at internal hosts, and prefer HTTPS with authentication.
+- Set a stable `PACS_ENCRYPTION_KEY` (or `SESSION_SECRET`) before saving a password or token.
+- DICOM attachments are stored in PostgreSQL, so plan for database and backup growth. Images held in the PACS are not in OpenVetClinic backups or recovery drills; back up the PACS separately.
 
 ## Configure public API and webhooks
 

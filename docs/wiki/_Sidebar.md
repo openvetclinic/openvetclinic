@@ -36,6 +36,7 @@
 - [Boarding](Boarding)
 - [Grooming](Grooming)
 - [Labs and attachments](Labs-and-Attachments)
+- [DICOM and imaging](Labs-and-Attachments#imaging)
 - [Price catalog](Price-Catalog)
 - [Checkout](Checkout)
 - [Wellness plans](Clients-and-Pets#wellness-plans)

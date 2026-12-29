@@ -57,6 +57,9 @@ flowchart LR
     Files["Visit or chart: select file or capture photo"] <-->|"JSON upload / binary read"| Attachments["Attachments API"]
     Labs <--> DB[("PostgreSQL clinical schema")]
     Attachments <--> DB
+    Imaging["Imaging tab, worklist and DICOM viewer"] <-->|"REST / DICOM bytes"| ImagingAPI["Imaging API"]
+    ImagingAPI <--> DB
+    ImagingAPI -->|"DICOMweb (optional)"| PACS["Clinic PACS"]
 ```
 
 ### Request paths
@@ -769,6 +772,52 @@ erDiagram
 | `clinical.lab_followup` | One row per contact log entry, indexed by order, with staff, channel, summary, and timestamp. Migration `064_lab_followup_communication.sql` adds the optional link to an outbound communication. |
 | `clinical.attachment` | Base64 bytes, MIME type, decoded size, label/category, and staff or portal uploader attribution. May link to a same-patient lab order; indexed by patient and, when linked, by appointment. |
 
+`application/dicom` attachments may be up to 32 MB; other types remain capped at 4 MB, and portal uploads do not accept DICOM.
+
+### Shipped imaging and PACS schema
+
+[`075_dicom_imaging_pacs.sql`](../database/075_dicom_imaging_pacs.sql) adds one integration table and two clinical tables, all location scoped. Images of linked studies stay in the clinic's PACS.
+
+```mermaid
+erDiagram
+    LOCATION ||--o| PACS_CONFIG : configures
+    STAFF o|--o{ PACS_CONFIG : updates
+    PATIENT ||--o{ IMAGING_ORDER : has
+    PATIENT ||--o{ IMAGING_STUDY : has
+    IMAGING_ORDER o|--o{ IMAGING_STUDY : "fulfilled by"
+    STAFF ||--o{ IMAGING_ORDER : orders
+    STAFF ||--o{ IMAGING_STUDY : links
+```
+
+| Table | Contents and constraints |
+|---|---|
+| `integrations.pacs_config` | One per location: enabled flag, DICOMweb root URL, authentication type, username, and encrypted secret. |
+| `clinical.imaging_order` | Modality, description, unique accession number, status (`requested`, `completed`, `cancelled`), and ordering staff. |
+| `clinical.imaging_study` | Study Instance UID (unique per location), accession, modality, description, study date, and linking staff. An optional order link includes the patient ID. |
+
+The server searches and retrieves over DICOMweb, so PACS credentials never reach the browser:
+
+```mermaid
+sequenceDiagram
+    actor Staff
+    participant API as Imaging API
+    participant DB as PostgreSQL
+    participant PACS as Clinic PACS
+    Staff->>API: Open an image from a linked study
+    API->>DB: Check the patient link and load PACS settings
+    API->>API: Validate the destination address
+    API->>PACS: WADO-RS request for uncompressed pixels
+    opt PACS cannot transcode
+        API->>PACS: Request the stored transfer syntax
+    end
+    alt DICOM returned
+        API->>DB: Audit image view
+        API-->>Staff: application/dicom
+    else Unreachable or invalid response
+        API-->>Staff: 502 Bad Gateway
+    end
+```
+
 ### Shipped dental, anesthesia, and production relationships
 
 [`031_dental_anesthesia_provider_charges.sql`](../database/031_dental_anesthesia_provider_charges.sql) adds these tenant- and location-scoped records and provider links. The staff links shown represent production attribution, not who recorded the clinical entry.
@@ -1305,7 +1354,7 @@ Keep staff and portal sessions separate, with same-origin API routing and CSRF p
 
 ## 7. Privacy, audit and recovery
 
-- **Transport and storage:** TLS everywhere, encryption at rest for PostgreSQL, object storage and backups; separate least-privilege runtime, worker, reporting and migration credentials. Keep secrets in deployment secret storage. In the demo, attachment reads and writes are scoped to the patient and audited. Uploads validate base64, declared MIME type against the file signature, and a 4 MB decoded file limit (6 MB JSON body limit). Downloads use the authenticated API, not signed object URLs. For production, use short-lived object URLs and quarantine uploads pending scan.
+- **Transport and storage:** TLS everywhere, encryption at rest for PostgreSQL, object storage and backups; separate least-privilege runtime, worker, reporting and migration credentials. Keep secrets in deployment secret storage. In the demo, attachment reads and writes are scoped to the patient and audited. Uploads validate base64, declared MIME type against the file signature, and a 4 MB decoded file limit (6 MB JSON body limit); staff DICOM uploads allow 32 MB decoded (44 MB body limit). Downloads use the authenticated API, not signed object URLs. For production, use short-lived object URLs and quarantine uploads pending scan.
 - **Audit and immutability (AD-4, MR-5, NF-12):** Record clinical/financial/permission writes and medical record views with actor ID, scope and correlation ID. Record writes with their domain transaction and do not serve an audited view if its audit write fails. Database permissions and write guards prohibit runtime updates/deletes to signed note revisions, posted invoice snapshots and controlled drug movements; future changes are addenda or compensating events.
 - **Tamper evidence:** Append audit records in per-tenant sequence using a serialized chain head, hashing a canonical representation and prior digest with a standard library. Restrict the writer to append and periodically export chain checkpoints to separately controlled immutable storage. Verify continuity periodically and after restores. A hash chain detects tampering against a trusted checkpoint; it does not make events immune to privileged database changes.
 - **Retention and privacy (AD-8, NF-6, NF-7):** The shipped [Compliance & Privacy workspace](../docs/wiki/Compliance-and-Privacy.md) manages the location checklist, retention policy, holds, incident reviews, and audited privacy requests. Policy bounds are 3–25 years for medical and billing records and 2–25 for controlled drugs. Policy expiry does not schedule purges; signed or otherwise immutable records remain protected. Operators must account for privacy actions when handling exports and restored backups.
