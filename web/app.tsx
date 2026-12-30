@@ -94,7 +94,7 @@ const nav: readonly [string, string, 'home' | 'calendar' | 'board' | 'clock' | '
   ['integrations', 'Integrations', 'shield', 'integrations.manage'],
 ];
 const route = () => (location.hash.slice(1) || 'overview').split('/', 3);
-const overviewNavGroups = [
+const consoleNavGroups = [
   ['Front desk', ['overview', 'schedule', 'board', 'tasks', 'clients', 'sms-inbox']],
   ['Clinical', ['inpatient', 'labs', 'imaging', 'refills', 'controlled-drugs']],
   ['Practice', ['roster', 'boarding', 'grooming', 'inventory', 'reports']],
@@ -677,26 +677,24 @@ function App() {
   const renderNavLink = ([target, label, icon]: typeof nav[number]) => <a key={target} className={activePage === target ? 'selected' : ''}
     aria-current={activePage === target ? 'page' : undefined} href={'#' + target} {...navigationShortcut(target)}><Icon name={icon} /> {label}</a>;
   const workspaceNav = visibleNav.filter(([target]) => target !== 'integrations');
-  return <OfflineWorkspace.Provider value={sync}><PatientWorkspace key={scope || user.id}><UndoWorkspace><SkipLink /><div className={'shell' + (onlineOverview ? ' console-shell' : '')}>
+  return <OfflineWorkspace.Provider value={sync}><PatientWorkspace key={scope || user.id}><UndoWorkspace><SkipLink /><div className="shell console-shell">
     <aside className="sidebar">
       <a className="brand" href="#overview">
         <img className="brand-logo" src={branding?.logo_data_url ?? '/clinic.svg'} alt="" />
         <div><strong>{clinicDisplayName}</strong><small>{branding?.tagline ?? 'PRACTICE WORKSPACE'}</small></div>
       </a>
       <div className="clinic-name">
-        <span className="clinic-mark">{onlineOverview ? <Icon name="kennel" size={17} /> : clinicDisplayName.slice(0, 1).toUpperCase()}</span>
-        <div><strong>{onlineOverview ? clinicLocation : clinicDisplayName}</strong><small>{onlineOverview ? 'Clinic location' : clinicLocation}</small></div>
+        <span className="clinic-mark"><Icon name="kennel" size={17} /></span>
+        <div><strong>{clinicLocation}</strong><small>Clinic location</small></div>
       </div>
       <nav aria-label="Main navigation">
-        {onlineOverview ? <>
-          {overviewNavGroups.map(([label, targets]) => {
+        {consoleNavGroups.map(([label, targets]) => {
             const links = targets.flatMap(target => workspaceNav.filter(([entry]) => entry === target));
             return links.length > 0 && <div className="console-nav-group" key={label}><div className="nav-caption">{label}</div>{links.map(renderNavLink)}</div>;
-          })}
-          <div className="console-nav-group"><div className="nav-caption">More</div>
-            {workspaceNav.filter(([target]) => !overviewNavGroups.some(([, targets]) => targets.some(entry => entry === target))).map(renderNavLink)}
-          </div>
-        </> : <><div className="nav-caption">WORKSPACE</div>{workspaceNav.map(renderNavLink)}</>}
+        })}
+        <div className="console-nav-group"><div className="nav-caption">More</div>
+          {workspaceNav.filter(([target]) => !consoleNavGroups.some(([, targets]) => targets.some(entry => entry === target))).map(renderNavLink)}
+        </div>
         {can(user, 'integrations.manage') && <>
           <div className="nav-caption">ADMINISTRATION</div>
           <a className={activePage === 'integrations' ? 'selected' : ''} aria-current={activePage === 'integrations' ? 'page' : undefined}
@@ -737,7 +735,7 @@ function App() {
             {can(user, 'appointments.book') && <button className="btn primary compact" disabled={!clinic} title="Book appointment (Alt+B)"
               aria-keyshortcuts="Alt+B" onClick={() => setBooking({})}><Icon name="plus" size={16} /> Book appointment</button>}
           </div>
-        </div> : <span><strong>Workspace</strong><span className="slash">/</span>{pageTitle}</span>}
+        </div> : <div className="console-topline console-breadcrumb"><span><strong>Workspace</strong><span className="slash">/</span>{pageTitle}</span></div>}
         <div className="topbar-right">
           <button type="button" className="btn compact palette-trigger" disabled={offline} aria-keyshortcuts="Control+k Meta+k"
             title="Search workspace (Ctrl+K / Cmd+K); find patients (G then P)"

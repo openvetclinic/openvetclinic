@@ -224,6 +224,8 @@ button, select { cursor: pointer; }
   --console-sidebar-active: #233c57;
   --console-primary: #174d82;
   --console-primary-hover: #103760;
+  --muted: var(--console-muted);
+  --line: var(--console-line);
   background: var(--console-bg); color: var(--console-ink);
   grid-template-columns: 226px minmax(0, 1fr);
 }
@@ -237,6 +239,22 @@ button, select { cursor: pointer; }
 .console-shell::before { content: ""; grid-area: 1 / 1; background: var(--console-sidebar); }
 .console-shell > .sidebar { grid-area: 1 / 1; }
 .console-shell > .workspace { grid-area: 1 / 2; }
+:root:not([data-theme="dark"]) .console-shell {
+  --green: var(--console-primary);
+  --green-hover: var(--console-primary-hover);
+  --soft: var(--console-subtle);
+  --control-border: #5d7087;
+  --shadow: none;
+}
+:root[data-custom-branding]:not([data-theme="dark"]) .console-shell { --soft: var(--brand-soft); }
+:root:not([data-theme="dark"]) .console-shell :is(.topbar strong, label, input, select, textarea, .roster-day-head strong) { color: var(--console-ink); }
+:root:not([data-theme="dark"]) .console-shell :is(th, .time, .flow-dash, .slash) { color: var(--console-muted); }
+:root:not([data-theme="dark"]) .console-shell :is(th, .flow-grid thead th, .roster-today-col, .provider-col, .lane:not(.lane-drop-valid):not(.lane-drop-over)) {
+  background: var(--console-subtle); border-color: var(--console-line);
+}
+:root:not([data-theme="dark"]) .console-shell :is(td, .empty, .lane-empty) { border-color: var(--console-line); }
+:root:not([data-theme="dark"]) .console-shell .btn:not(.primary, .soft, .link-btn) { color: var(--console-ink); border-color: var(--console-line); }
+:root:not([data-theme="dark"]) .console-shell .btn:not(.primary):hover:not(:disabled) { background: var(--console-subtle); color: var(--console-link); }
 :root[data-theme="dark"] .console-shell {
   --console-bg: #101925;
   --console-surface: #182535;
@@ -275,6 +293,7 @@ button, select { cursor: pointer; }
   display: block; padding: 0; background: var(--console-surface); color: var(--console-ink); border-color: var(--console-line);
 }
 .console-topline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 22px; padding: 17px 27px; }
+.console-breadcrumb { padding-block: 12px; }
 .console-topline h1 { margin-top: 3px; font-size: clamp(24px, 2vw, 29px); letter-spacing: -.035em; }
 .console-topline .actions { gap: 8px; }
 .console-date { display: inline-flex; align-items: center; gap: 7px; margin-right: 9px; color: var(--console-muted); }
@@ -290,6 +309,7 @@ button, select { cursor: pointer; }
 .console-shell .console-topline .btn.primary { background: var(--console-primary); border-color: var(--console-primary); color: #fff; }
 .console-shell .console-topline .btn.primary:hover:not(:disabled) { background: var(--console-primary-hover); color: #fff; }
 .console-shell main { padding: 22px 27px 36px; }
+.console-shell :is(.time, .lane h2 span, .flow-grid thead th) { font-family: var(--console-mono); font-variant-numeric: tabular-nums; }
 .console-grid, .console-rail { display: grid; gap: 16px; align-items: start; }
 .console-grid.has-queue { grid-template-columns: minmax(0, 1fr) minmax(258px, 30%); }
 .console-rail { min-width: 0; }
@@ -1079,7 +1099,7 @@ button.catalog-price:hover:not(:disabled) { border-color: var(--green); }
   .brand { margin: 0 0 6px; }
   .brand img, .brand-logo { width: 33px; height: 33px; }
   .brand strong { font-size: 18px; }
-  .clinic-name, .staff, .sidebar-footer-actions, .nav-caption { display: none; }
+  .clinic-name, .staff, .sidebar-footer-actions, .sidebar .nav-caption { display: none; }
   .sidebar nav { display: flex; gap: 4px; overflow-x: auto; }
   .sidebar nav a { flex: none; padding: 8px; }
   .topbar { min-height: 47px; }
