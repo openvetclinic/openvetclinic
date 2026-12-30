@@ -288,7 +288,7 @@ button, select { cursor: pointer; }
 }
 .console-shell :is(.topbar, .console-panel) .btn:hover:not(:disabled) { background: var(--console-subtle); color: var(--console-link); }
 .console-shell .console-topline .btn.primary { background: var(--console-primary); border-color: var(--console-primary); color: #fff; }
-.console-shell .console-topline .btn.primary:hover:not(:disabled) { background: var(--console-primary-hover); }
+.console-shell .console-topline .btn.primary:hover:not(:disabled) { background: var(--console-primary-hover); color: #fff; }
 .console-shell main { padding: 22px 27px 36px; }
 .console-grid, .console-rail { display: grid; gap: 16px; align-items: start; }
 .console-grid.has-queue { grid-template-columns: minmax(0, 1fr) minmax(258px, 30%); }
