@@ -33,15 +33,19 @@ npm start
 - `DATABASE_URL` overrides the local Compose connection on loopback port 55432. The app defaults to `HOST=127.0.0.1` and `PORT=3000`; keep the demo on loopback. Compose stores data in a named volume. `docker compose stop` preserves it.
 - When upgrading a database with disputed duplicate microchips, the migration clears the active records' disputed values and keeps the original values and patient IDs in `registry.microchip_review`. Verify the chip against the patient before re-entering it.
 
+## Overview console
+
+`web/app.tsx` supplies the online Overview shell, clinic-local appointment data, and board-event refresh. `web/overview.tsx` renders the appointment queue and the census and overdue-task panels. It uses the shared `AppointmentTable` in `web/schedule.tsx`, with compact row actions and financial figures hidden. `web/reports.tsx` renders Reports separately.
+
 ## Tests
 
 ```sh
 docker compose up -d --wait
 npm run build
-node --test --test-concurrency=1 test/*.test.mjs
+npm test
 ```
 
-The Node test runner covers board rendering, a booking-to-payment workflow (including SOAP templates, signing, addenda, and conflicts), and authentication, roles, staff, and branding. `test/payment-ledger.test.mjs` covers deposits, split payments and credit limits, tax and corrections, reconciliation, permissions, and immutable ledger records. The labs and attachments suite covers the order lifecycle, review and follow-up permissions, trends, record export, and visit-scoped uploads and validation. Integration suites create temporary PostgreSQL databases and launch isolated APIs on ports from 3001 through 3095 by default. Run the full suite serially as shown above because some suites reuse offsets. `TEST_PORT` sets the base port; the labs and attachments suite uses the base plus 14. If you override `DATABASE_URL`, use a disposable test server and a role that can create databases.
+The Node test runner covers board rendering, a booking-to-payment workflow (including SOAP templates, signing, addenda, and conflicts), and authentication, roles, staff, and branding. `test/payment-ledger.test.mjs` covers deposits, split payments and credit limits, tax and corrections, reconciliation, permissions, and immutable ledger records. The labs and attachments suite covers the order lifecycle, review and follow-up permissions, trends, record export, and visit-scoped uploads and validation. Integration suites create temporary PostgreSQL databases and launch isolated APIs on ports from 3001 through 3095 by default. `npm test` runs test files serially because some suites reuse port offsets. `TEST_PORT` sets the base port; the labs and attachments suite uses the base plus 14. If you override `DATABASE_URL`, use a disposable test server and a role that can create databases.
 
 After building, run `node --test test/registry-lifecycle.test.mjs` to test profiles, role checks, transactional merges, ownership transfers, and bereavement in isolation (default port 3016, or `TEST_PORT + 15`). To try sympathy card email in the demo, set `REMINDER_SMTP_URL=smtp://127.0.0.1:1025` and `REMINDER_EMAIL_FROM=care@example.test` when starting the API, then open [Mailpit](http://localhost:8025). A reminder worker is not required to send a card.
 
@@ -122,7 +126,7 @@ For public integrations (AD-5), start with `server/integrations.ts`, `server/pub
 
 For [imaging](Labs-and-Attachments#imaging), start with `server/imaging.ts`, `shared/dicom.ts`, `web/dicom-viewer.tsx`, `web/imaging.tsx`, and `database/075_dicom_imaging_pacs.sql`. The DICOM parser and viewer add no dependencies.
 
-For [Compliance & Privacy](Compliance-and-Privacy), see `server/compliance.ts`, `server/compliance-subject.ts`, `server/registry-actions.ts`, `web/compliance.tsx`, and `database/050_compliance_retention_privacy.sql`. After building, run `node --test test/compliance-retention-privacy.test.mjs`. The compliance and public integration suites both use `TEST_PORT + 70`; run them serially (use `node --test --test-concurrency=1 test/*.test.mjs` for the full suite), or assign a different `TEST_PORT` to separately launched suites.
+For [Compliance & Privacy](Compliance-and-Privacy), see `server/compliance.ts`, `server/compliance-subject.ts`, `server/registry-actions.ts`, `web/compliance.tsx`, and `database/050_compliance_retention_privacy.sql`. After building, run `node --test test/compliance-retention-privacy.test.mjs`. The compliance and public integration suites both use `TEST_PORT + 70`; run them serially (use `npm test` for the full suite), or assign a different `TEST_PORT` to separately launched suites.
 
 For [online booking](Online-Booking), start with `server/online-booking.ts`, `server/scheduling.ts`, `web/online-booking.tsx`, and `database/049_online_booking_multipet_telemedicine.sql`. After building, run `node --test test/online-booking-multipet-telemedicine.test.mjs` with disposable PostgreSQL. The suite uses `TEST_PORT + 69` (3070 by default).
 

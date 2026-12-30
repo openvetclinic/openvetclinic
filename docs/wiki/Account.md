@@ -12,7 +12,7 @@ Save the eight one-time recovery codes somewhere private, separate from your aut
 
 ## Appearance
 
-Select **Dark mode** at the bottom of the sidebar to toggle the workspace theme, or use **Switch to dark mode** / **Switch to light mode** in the [command palette](Getting-Started#search-the-workspace). Dark mode is optional for overnight and emergency shifts; it does not turn on automatically.
+Select **Dark mode** at the bottom of the sidebar to toggle the workspace theme, or use **Switch to dark mode** / **Switch to light mode** in the [command palette](Getting-Started#search-the-workspace). Dark mode applies to the [Overview console](Getting-Started#start-from-overview) and the rest of the signed-in workspace. It is optional for overnight and emergency shifts and does not turn on automatically.
 
 Light is the default. Your choice is saved to your staff account and restored when you reload or sign in on another workstation. It changes the signed-in workspace without changing the clinic's [branding](Branding), the sign-in screen's theme, or another staff member's preference.
 

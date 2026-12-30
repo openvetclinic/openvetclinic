@@ -7,7 +7,7 @@ Admins and practice managers can open **Branding** in the sidebar.
 3. Under **Color theme**, choose a preset or adjust the sidebar, primary button, and accent colors. Review the live **WCAG AA contrast** ratios; colors that fail the 4.5:1 text contrast check cannot be saved.
 4. Select **Save branding** to apply the changes. To restore the original branding, select **Reset defaults**, then save.
 
-Branding appears in the workspace and on the sign-in screen. Do not upload private information as a logo.
+Branding appears in the workspace and on the sign-in screen. The [Overview console](Getting-Started#start-from-overview) retains the clinic logo, name, and tagline, labels the active location in the sidebar, and applies custom sidebar, primary button, and accent colors when configured. Do not upload private information as a logo.
 
 Staff can choose [Dark mode](Account#appearance) for their own workspace without changing the clinic's logo or configured brand colors. The appearance preference does not require branding permissions.
 
