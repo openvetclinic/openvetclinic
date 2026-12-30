@@ -4,12 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="How OpenVetClinic serves the staff web app, keeps the clinic board live, and runs background work on PostgreSQL.">
-    <meta name="theme-color" content="#f7f5ee">
+    <meta name="theme-color" content="#142339">
     <title>Architecture — OpenVetClinic</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Cpath fill='%23155346' d='M0 0h30v30H0z'/%3E%3Cpath fill='%23f7f5ee' d='M13 6h4v7h7v4h-7v7h-4v-7H6v-4h7z'/%3E%3C/svg%3E">
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=Newsreader:opsz,wght@6..72,500;6..72,600&amp;family=Source+Sans+3:wght@400;500;600;700&amp;display=swap">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Crect width='30' height='30' rx='5' fill='%23174d82'/%3E%3Cpath fill='white' d='M13 6h4v7h7v4h-7v7h-4v-7H6v-4h7z'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="./styles.css">
   </head>
   <body>
@@ -18,9 +15,8 @@
       <div class="wrap masthead-inner">
         <a class="wordmark" href="./">
           <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" focusable="false">
-            <path fill="currentColor" d="M0 0h30v30H0z"/>
-            <path fill="#f7f5ee" d="M13 6h4v7h7v4h-7v7h-4v-7H6v-4h7z"/>
-            <path fill="#d8a67d" d="M20 7h3v3h-3z"/>
+            <rect width="30" height="30" rx="5" fill="#174d82"/>
+            <path fill="currentColor" d="M13 6h4v7h7v4h-7v7h-4v-7H6v-4h7z"/>
           </svg>
           OpenVetClinic
         </a>
@@ -28,12 +24,12 @@
           <a href="./">Home</a>
           <a href="./features.html">Features</a>
           <a href="./architecture.html" aria-current="page">Architecture</a>
-          <a href="./#workflow">Workflow</a>
-          <a href="./#run-locally">Run locally</a>
-          <a href="https://demo.openvetclinic.com/">Demo <span aria-hidden="true">↗</span></a>
-          <a href="https://github.com/openvetclinic/openvetclinic">GitHub <span aria-hidden="true">↗</span></a>
-          <a href="https://github.com/openvetclinic/openvetclinic/wiki">Wiki <span aria-hidden="true">↗</span></a>
+          <a href="./#run-locally">Quick start</a>
         </nav>
+        <div class="masthead-actions">
+          <a class="button button-secondary" href="https://github.com/openvetclinic/openvetclinic">GitHub <span aria-hidden="true">↗</span></a>
+          <a class="button" href="https://demo.openvetclinic.com/">Live Demo <span aria-hidden="true">↗</span></a>
+        </div>
       </div>
     </header>
 
@@ -47,7 +43,8 @@
             <a class="text-link" href="https://github.com/openvetclinic/openvetclinic/wiki/Architecture">Read the technical guide <span aria-hidden="true">↗</span></a>
           </div>
         </div>
-        <figure>
+        <figure class="panel runtime-figure">
+          <figcaption><span><span class="figure-index">01</span> Runtime components</span><span class="data-label">Single-clinic deployment</span></figcaption>
           <ul class="runtime-map" role="list">
             <li>
               <p class="eyebrow">Staff browser</p>
@@ -70,7 +67,6 @@
               <p>Reads queued work from PostgreSQL and delivers through configured email or SMS providers.</p>
             </li>
           </ul>
-          <figcaption><span><span class="figure-index">01</span> Runtime components</span><span>Single-clinic deployment</span></figcaption>
         </figure>
       </section>
 
@@ -175,12 +171,30 @@
             <p class="eyebrow">Offline operation</p>
             <h2 id="offline-runtime-title">Cache the shell, not the staff API</h2>
             <p>The service worker caches the app shell and built assets. The workspace separately saves selected reads for the staff session and queues check-ins in browser storage. On reconnect, it verifies the staff session and reconciles arrivals against the server; signing out clears snapshots and queued arrivals.</p>
-            <p>A local benchmark checks search, cold workspace load, and a calendar of 120 appointments across 15 doctors, plus a three-click limit for ten staff workflows.</p>
+            <a class="text-link" href="https://github.com/openvetclinic/openvetclinic/wiki/Architecture#offline-staff-workspace">See the offline architecture <span aria-hidden="true">↗</span></a>
+          </div>
+        </section>
+
+        <section class="workflow-row feature-row" aria-labelledby="benchmark-title">
+          <div class="workflow-copy">
+            <p class="eyebrow">Performance verification</p>
+            <h2 id="benchmark-title">Local API load benchmark</h2>
+            <p><code>npm run benchmark:load</code> ran without request errors for 50 concurrent staff, including 15 doctors, on a 4-CPU local host with two years of synthetic clinic history.</p>
+            <p>This measures API requests, not deployed performance or browser rendering under load. A separate single-user browser benchmark checks search, cold workspace load, and calendar rendering.</p>
             <div class="feature-guides">
-              <a class="text-link" href="https://github.com/openvetclinic/openvetclinic/wiki/Architecture#offline-staff-workspace">See the offline architecture <span aria-hidden="true">↗</span></a>
-              <a class="text-link" href="https://github.com/openvetclinic/openvetclinic/wiki/Development#performance-and-workflow-benchmarks">Run the benchmarks <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href="https://github.com/openvetclinic/openvetclinic/wiki/Development#50-user-load-test">Run the load test <span aria-hidden="true">↗</span></a>
+              <a class="text-link" href="https://github.com/openvetclinic/openvetclinic/blob/main/documentation/progress.md#6-non-functional-requirements">Read the progress report <span aria-hidden="true">↗</span></a>
             </div>
           </div>
+          <table class="benchmark-table">
+            <caption>API latency on the local test host</caption>
+            <thead><tr><th scope="col">Action</th><th scope="col">Mean pause</th><th scope="col">p95</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Search</th><td>1 s</td><td>141 ms</td></tr>
+              <tr><th scope="row">Day calendar</th><td>1 s</td><td>219 ms</td></tr>
+              <tr><th scope="row">Search</th><td>None</td><td>658 ms</td></tr>
+            </tbody>
+          </table>
         </section>
 
         <section class="workflow-row feature-row" aria-labelledby="source-title">
