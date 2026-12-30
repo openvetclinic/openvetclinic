@@ -64,6 +64,7 @@ const brandingSchema = z.object({
   location_name: required(100),
   tagline: required(60),
   logo_data_url: z.string().max(MAX_LOGO_DATA_URL_LENGTH).nullable(),
+  theme_selected: z.boolean().default(true),
   theme_preset: z.enum(THEME_PRESET_IDS),
   primary_color: z.string().regex(HEX_COLOR_RE),
   sidebar_color: z.string().regex(HEX_COLOR_RE),
@@ -121,6 +122,7 @@ export async function loadBranding(): Promise<ClinicBranding> {
       l.name AS location_name,
       COALESCE(b.tagline, $3) AS tagline,
       b.logo_data_url,
+      COALESCE(b.theme_selected, false) AS theme_selected,
       COALESCE(b.theme_preset, $4) AS theme_preset,
       COALESCE(b.primary_color, $5) AS primary_color,
       COALESCE(b.sidebar_color, $6) AS sidebar_color,
@@ -202,8 +204,8 @@ export class AdminController {
       await db.query('UPDATE identity.tenant SET name=$2 WHERE id=$1', [tenant, input.clinic_name]);
       await db.query('UPDATE identity.location SET name=$3 WHERE tenant_id=$1 AND id=$2', [...scope, input.location_name]);
       await db.query(`
-        INSERT INTO identity.branding (tenant_id, tagline, logo_data_url, theme_preset, primary_color, sidebar_color, accent_color, updated_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, now())
+        INSERT INTO identity.branding (tenant_id, tagline, logo_data_url, theme_preset, primary_color, sidebar_color, accent_color, theme_selected, updated_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
         ON CONFLICT (tenant_id) DO UPDATE SET
           tagline = EXCLUDED.tagline,
           logo_data_url = EXCLUDED.logo_data_url,
@@ -211,6 +213,7 @@ export class AdminController {
           primary_color = EXCLUDED.primary_color,
           sidebar_color = EXCLUDED.sidebar_color,
           accent_color = EXCLUDED.accent_color,
+          theme_selected = EXCLUDED.theme_selected,
           updated_at = now()
       `, [
         tenant,
@@ -220,6 +223,8 @@ export class AdminController {
         input.primary_color.toLowerCase(),
         input.sidebar_color.toLowerCase(),
         input.accent_color.toLowerCase(),
+        input.theme_selected || input.theme_preset !== DEFAULT_BRANDING.theme_preset ||
+          (['primary_color', 'sidebar_color', 'accent_color'] as const).some(color => input[color].toLowerCase() !== DEFAULT_BRANDING[color]),
       ]);
       await audit(db, user.id, 'branding.updated', tenant);
     });
