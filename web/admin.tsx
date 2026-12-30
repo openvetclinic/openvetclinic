@@ -572,7 +572,6 @@ export function BrandingScreen({ branding, onUpdated, onLocalizationUpdated }: {
     setMessage('');
     setForm(prev => ({
       ...prev,
-      theme_selected: true,
       theme_preset: preset,
       sidebar_color: colors.sidebar_color,
       primary_color: colors.primary_color,
@@ -582,7 +581,7 @@ export function BrandingScreen({ branding, onUpdated, onLocalizationUpdated }: {
 
   function updateColor(key: 'sidebar_color' | 'primary_color' | 'accent_color', value: string) {
     setMessage('');
-    setForm(prev => ({ ...prev, [key]: value, theme_selected: true, theme_preset: 'custom' as ThemePresetId }));
+    setForm(prev => ({ ...prev, [key]: value, theme_preset: 'custom' as ThemePresetId }));
   }
 
   function handleLogoUpload(e: ChangeEvent<HTMLInputElement>) {
@@ -702,8 +701,8 @@ export function BrandingScreen({ branding, onUpdated, onLocalizationUpdated }: {
           <div className="preset-grid" role="radiogroup" aria-label="Theme presets">
             {(Object.entries(THEME_PRESETS) as [keyof typeof THEME_PRESETS, (typeof THEME_PRESETS)[keyof typeof THEME_PRESETS]][]).map(([id, preset]) => (
               <button key={id} type="button"
-                className={'preset-card' + (form.theme_selected && form.theme_preset === id ? ' selected' : '')}
-                aria-pressed={form.theme_selected && form.theme_preset === id}
+                className={'preset-card' + (form.theme_preset === id ? ' selected' : '')}
+                aria-pressed={form.theme_preset === id}
                 onClick={() => selectPreset(id)}>
                 <span className="preset-swatches">
                   <i style={{ background: preset.sidebar_color }} />

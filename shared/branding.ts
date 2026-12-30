@@ -40,7 +40,6 @@ export interface ClinicBranding {
   location_name: string;
   tagline: string;
   logo_data_url: string | null;
-  theme_selected: boolean;
   theme_preset: ThemePresetId;
   primary_color: string;
   sidebar_color: string;
@@ -50,7 +49,6 @@ export interface ClinicBranding {
 export const DEFAULT_BRANDING: Omit<ClinicBranding, 'clinic_name' | 'location_name'> = {
   tagline: 'PRACTICE WORKSPACE',
   logo_data_url: null,
-  theme_selected: false,
   theme_preset: 'forest',
   primary_color: THEME_PRESETS.forest.primary_color,
   sidebar_color: THEME_PRESETS.forest.sidebar_color,

@@ -343,36 +343,6 @@ test('clinic branding, location preferences and reversible board moves via HTTP'
         assert.deepEqual(await browser.evaluate(shellColors), palette);
       });
     });
-    await t.test('uses an explicitly saved Forest Green theme after reloading each workspace', async () => {
-      const [name, value] = admin.split('=');
-      await withBrowser('http://127.0.0.1:' + port, async browser => {
-        await browser.cookie({ name, value });
-        await browser.navigate('#branding');
-        await browser.click('button', 'Save branding');
-        await browser.wait('saved unbranded settings', () => document.body.innerText.includes('Clinic branding saved.'));
-        assert.equal((await call('branding')).result.theme_selected, false);
-
-        await browser.click('.preset-card', 'Forest Green');
-        await browser.click('button', 'Save branding');
-        await browser.wait('saved Forest Green', () => document.body.innerText.includes('Clinic branding saved.'));
-        assert.equal((await call('branding')).result.theme_selected, true);
-
-        const sidebarColor = () => getComputedStyle(document.querySelector('.sidebar')).backgroundColor;
-        for (const route of ['schedule', 'overview']) {
-          await browser.navigate('#' + route);
-          await browser.wait(route, () => !!document.querySelector('.sidebar') &&
-            !!document.documentElement.style.getPropertyValue('--brand-sidebar'));
-          assert.equal(await browser.evaluate(sidebarColor), 'rgb(21, 56, 45)');
-        }
-
-        await browser.navigate('#branding');
-        await browser.click('button', 'Reset defaults');
-        await browser.click('button', 'Save branding');
-        await browser.wait('saved default theme', () => document.body.innerText.includes('Clinic branding saved.'));
-        assert.equal((await call('branding')).result.theme_selected, false);
-        assert.equal(await browser.evaluate(sidebarColor), 'rgb(20, 35, 57)');
-      });
-    });
     await t.test('rejects low contrast and accepts each preset and a valid custom theme', async () => {
       const { result: branding } = await call('branding');
       const { result: failure } = await call('branding', 400, 'PUT',

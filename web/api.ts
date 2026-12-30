@@ -1,6 +1,6 @@
 import type { BackupRun, BackupStatus, RecoveryDrill } from '../shared/backups.js';
 import type { ClinicBranding } from '../shared/branding.js';
-import { AA_TEXT_CONTRAST, contrastRatio } from '../shared/branding.js';
+import { AA_TEXT_CONTRAST, contrastRatio, DEFAULT_BRANDING } from '../shared/branding.js';
 import type { ClinicLocale, WeightUnit } from '../shared/localization.js';
 import type { Charge, PaymentMethod, Price } from '../shared/billing.js';
 import type { Exam, Vitals } from '../shared/clinical.js';
@@ -860,7 +860,8 @@ function mixHex(hexA: string, hexB: string, weightB: number): string {
 export function applyBranding(branding: ClinicBranding) {
   if (typeof document === 'undefined') return;
   const element = document.documentElement;
-  element.toggleAttribute('data-custom-branding', branding.theme_selected);
+  element.toggleAttribute('data-custom-branding', branding.theme_preset !== DEFAULT_BRANDING.theme_preset ||
+    (['primary_color', 'sidebar_color', 'accent_color'] as const).some(color => branding[color] !== DEFAULT_BRANDING[color]));
   const root = element.style;
   root.setProperty('--brand-primary', branding.primary_color);
   root.setProperty('--brand-primary-hover', mixHex(branding.primary_color, '#000000', 0.18));
