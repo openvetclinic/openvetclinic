@@ -16,4 +16,4 @@ Select **Dark mode** at the bottom of the sidebar to toggle the workspace theme,
 
 Light is the default. Your choice is saved to your staff account and restored when you reload or sign in on another workstation. It changes the signed-in workspace without changing the clinic's [branding](Branding), the sign-in screen's theme, or another staff member's preference.
 
-![Dark mode clinic overview with custom branding and the sidebar theme toggle](images/dark-mode.png)
+![Clinic overview in dark mode with the sidebar theme toggle selected](images/dark-mode.png)

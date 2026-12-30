@@ -2,7 +2,7 @@
 
 OpenVetClinic is an open-source, browser-based practice management workspace for a single veterinary clinic. It brings front-desk scheduling, live patient flow, clinical SOAP charting, inpatient care, boarding and kennel occupancy, staff shift planning, appointment reminders, and catalog-backed billing into one self-hosted web application.
 
-![Clinic overview showing today's appointments, daily metrics, and an Overdue tasks card linking to Staff tasks](docs/screenshots/overview.png)
+![Clinic overview showing today’s appointment queue, the live clinic census, and an overdue staff follow-up](docs/screenshots/overview.png)
 
 For the reporting dashboard and Reports screens, see the [reporting screenshots](#daily-reports).
 
@@ -51,7 +51,7 @@ Find a pet or invoice from any signed-in workspace screen. See the [workspace se
 ### Dark Mode
 Select **Dark mode** in the sidebar or use the palette to [change your appearance preference](docs/wiki/Account.md#appearance).
 
-![Dark mode clinic overview with custom branding and the sidebar theme toggle](docs/wiki/images/dark-mode.png)
+![Clinic overview in dark mode showing the appointment queue, clinic census, and overdue tasks](docs/wiki/images/dark-mode.png)
 
 ### Live Status Board
 Track arrivals, active exams, and checkouts across the clinic in real time with drag-and-drop or keyboard moves.
