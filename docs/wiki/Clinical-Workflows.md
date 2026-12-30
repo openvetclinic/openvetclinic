@@ -27,7 +27,7 @@ The email contains the instructions. If the API has a public message origin conf
 
 From a visit's **Staff tasks** section, enter a task title, choose an active staff member with task access, set a **Due date**, and add optional **Internal notes**. Select **Create task**. From the sidebar **Staff tasks** queue, filter by **Open**, **Overdue**, or **Completed**, or choose **Only tasks assigned to me**. Select **Mark complete** to close an open task.
 
-For staff with task access who can view daily metrics, **Overview** links to the queue from **Overdue tasks**, which counts incomplete tasks due before today in the clinic's time zone. A task due today is not overdue. Staff with task access but no clinical record access can use the **Staff tasks** action on the checked-in appointment in [Schedule](Schedule) or follow the patient link from the queue. These links open the visit's tasks, not the SOAP note or patient chart.
+For staff with task access, **Overdue tasks** on **Overview** counts incomplete tasks due before today in the clinic’s time zone and previews up to four. Select a task title for that visit’s tasks or **Open staff tasks** for the full queue. A task due today is not overdue. Staff with task access but no clinical record access can use the **Staff tasks** action on the checked-in appointment in [Schedule](Schedule) or follow the patient link from the queue. These links open the visit's tasks, not the SOAP note or patient chart.
 
 ![Receptionist's task-only visit screen with an assignment form and an overdue follow-up](images/staff-tasks.jpg)
 

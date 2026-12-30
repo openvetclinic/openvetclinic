@@ -1,8 +1,8 @@
 # Schedule
 
-Open **Schedule** and use the arrows, the date field, or **Today** to select a clinic-local date.
+On [Overview](Getting-Started#start-from-overview), open a row’s **Actions** in **Today’s appointment queue** to see the actions your role allows. Select **View schedule** or open **Schedule** from the sidebar and use the arrows, the date field, or **Today** to select a clinic-local date.
 
-1. Select **Book appointment**, or start from **Book** on a pet's record.
+1. Select **Book appointment** in Schedule, **+ Book appointment** on Overview, or **Book** on a pet’s record.
 2. Select a patient if none is preselected, then choose the provider, visit type, date, and time. Enter the reason for the visit.
 3. Review **Duration (minutes)** (5–480), **Room**, and any equipment. A visit type can require a room category and equipment. Leave the room unselected to let the app assign an available room when a category is required; required equipment is included automatically. Select **Book appointment** to save.
 

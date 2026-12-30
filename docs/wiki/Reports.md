@@ -1,6 +1,6 @@
 # Reports
 
-Open **Overview** for today's clinic-local dashboard cards. Open **Reports** in the sidebar to see the corresponding **Daily overview** report or another tab. The sidebar, tabs, metrics and export actions depend on your [permissions](Roles-and-Permissions#reporting-permissions).
+The [clinic Overview](Getting-Started#start-from-overview) is for running today’s visits and follow-up; it does not show financial figures. Open **Reports → Daily overview** for daily aggregates and, with financial report access, net revenue. The sidebar, tabs, metrics and export actions depend on your [permissions](Roles-and-Permissions#reporting-permissions).
 
 | Tab | What it shows |
 | --- | --- |

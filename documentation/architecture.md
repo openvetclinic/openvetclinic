@@ -894,11 +894,16 @@ Start with reporting views over approved read models; use materialized views for
 
 #### Shipped daily reporting
 
-The following describes the current implementation (RP-1–RP-4, RP-6, BL-15), not the proposed materialized views and queued exports above. **Overview** and **Reports** use the same clinic-scoped daily metrics. REST report reads and on-demand CSV exports query PostgreSQL directly in a repeatable-read transaction. Live patient counts, overdue tasks, receivables aging, unsigned records, and open controlled-drug discrepancies are current-state reads; period-based metrics use clinic-local dates.
+The following describes the current implementation (RP-1–RP-4, RP-6, BL-15), not the proposed materialized views and queued exports above. The online **Overview** is an operational console, not a reporting client. `web/app.tsx` loads today’s clinic-local appointments and handles board event refresh; `web/overview.tsx` renders the queue using `web/schedule.tsx` and reads the on-site census and overdue tasks from their respective APIs. It displays no financial figures. `web/reports.tsx` renders **Reports**, including **Daily overview**. REST report reads and on-demand CSV exports query PostgreSQL directly in a repeatable-read transaction. Live patient counts, overdue tasks, receivables aging, unsigned records, and open controlled-drug discrepancies are current-state reads; period-based metrics use clinic-local dates.
 
 ```mermaid
 flowchart LR
-    Web["Overview and Reports"] -->|"Read, export reports or accounting CSVs, or manage own schedule"| API["NestJS reporting API"]
+    Overview["Overview console"] -->|"Today’s appointments and on-site census"| Scheduling["Scheduling and board API"]
+    Overview -->|"Overdue staff tasks"| Tasks["Clinical tasks API"]
+    Scheduling -->|"Board events trigger refresh"| Overview
+    Scheduling --> DB
+    Tasks --> DB
+    Web["Reports workspace"] -->|"Read, export reports or accounting CSVs, or manage own schedule"| API["NestJS reporting API"]
     API -->|"Permission-filtered JSON or CSV"| Web
     API -->|"Query metrics and ledger, store schedules and audit exports"| DB[("PostgreSQL")]
     Worker["Reminder worker"] -->|"Claim due schedules, recheck access and query metrics"| DB
@@ -921,7 +926,7 @@ Accounting CSVs are generated on demand by `server/accounting-export.ts` via `GE
 | Inpatient admission | A checked-in appointment can be admitted to an available, compatible kennel. Admission creates a kennel block through the expected discharge date, inclusive. Discharge removes the block and retains the historical admission and treatment records. Cancellation and final invoice posting return a conflict while an admission is active. |
 | Clinical note | Draft writes check the expected version; an acknowledged write advances it, and a repeated write ID can reconcile a lost response. Signing freezes the note with the signer's identity, name and time. Corrections append independently attributed and timestamped addenda. Database triggers require a signed parent and prevent changes or deletions of signed notes and addenda. |
 | Consent and discharge | Signing locks the form row, creates and stores the PDF, and records the audit event in the same transaction. Database triggers reject updates/deletes of signed consent and saved discharge instructions. The API commits a discharge delivery attempt before calling SMTP or Twilio and does not retry that copy on the same channel. |
-| Staff task | Completion records the actor and time once. Today's daily dashboard counts open tasks whose due date is earlier than the clinic-local date; historical daily reports omit the metric. |
+| Staff task | Completion records the actor and time once. Overview lists open tasks due before the clinic-local date. Today’s Daily overview report includes the count; historical daily reports omit it. |
 | Inventory | Sum immutable movement rows for a lot at a stock location; no mutable balance row. Convert purchase quantities to dispense units on receipt. Counts append the difference; adjustments append a signed delta; transfers append paired deltas with a common ID. Reject negative resulting balances and reverse charge usage with compensating entries. |
 | Estimate and invoice | Preserve the client-approved estimate version for checkout variance. Finalization freezes prices, tax and discounts; corrections post a reversal or credit note against the original. |
 | Payment | Separate processor attempt status from allocations to an invoice. Lock the invoice or credit balance when allocating deposits or split payments so concurrent requests cannot apply the same funds twice. |

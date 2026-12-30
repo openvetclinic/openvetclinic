@@ -4,11 +4,11 @@ OpenVetClinic is an open-source, browser-based practice management workspace for
 
 ![Clinic overview showing today’s appointment queue, the live clinic census, and an overdue staff follow-up](docs/screenshots/overview.png)
 
-For the reporting dashboard and Reports screens, see the [reporting screenshots](#daily-reports).
+For daily totals and financial figures, see [Daily reports](#daily-reports).
 
 ## Features
 
-- **Clinic Overview & Live Status Board** — At-a-glance daily metrics and a real-time patient board (`Expected` → `Checked in` → `In care` → `Ready to pay` → `Checked out`) backed by PostgreSQL `LISTEN/NOTIFY` and Server-Sent Events (SSE), with drag-and-drop and keyboard lane moves, clinical alerts, and conflict handling.
+- **Clinic Overview & Live Status Board** — Today’s appointment queue, live clinic census, and overdue staff tasks, plus a real-time patient board (`Expected` → `Checked in` → `In care` → `Ready to pay` → `Checked out`) backed by PostgreSQL `LISTEN/NOTIFY` and Server-Sent Events (SSE), with drag-and-drop and keyboard lane moves, clinical alerts, and conflict handling.
 - **Appointment Scheduling** — [Day list, provider and room views, and a Monday–Sunday week calendar](docs/wiki/Schedule.md#calendar-views). Configure [clinic hours, closures, rooms, equipment and appointment types](docs/wiki/Schedule.md#clinic-settings), and reschedule or change visit duration in a form. Booking checks staff and resource availability; authorized staff can override clinic hours or closures with an audited reason, but cannot double-book rooms or equipment. [Schedule](docs/wiki/Schedule.md) also supports recurring visits, earlier-slot waitlist offers, procedure reminders, walk-in triage, and attendance history.
 - **Workspace Search & Command Palette** — Select **Search** or press **Ctrl+K** (**Cmd+K** on Mac) to find permitted clients, pets, invoices, screens, and quick actions. Use the arrow keys and Enter to open a result, or Escape to close and restore focus.
 - **Clinic Hardware** — [Scan exact microchips, rabies tags, product barcodes, SKUs, or lot numbers](docs/wiki/Getting-Started.md#scan-an-exact-code) with a keyboard-wedge reader or manual lookup. Staff with the required permissions can check in today's eligible appointment from the result. [Capture SOAP weight](docs/wiki/Visit-Notes.md#capture-weight-from-a-scale) from a compatible Web Serial scale or enter it manually. Print [80 mm receipts](docs/wiki/Checkout.md#review-the-receipt-or-correct-a-posted-invoice) and thermal prescription labels in the browser. Physical card terminals are not integrated.
@@ -221,7 +221,7 @@ Without provider configuration, each channel logs only a simulation and message 
 
 ### Clinical documents and staff tasks
 
-Open **Visit notes** after check-in and use **Consent forms**, **Discharge instructions**, or **Staff tasks**. Admins can edit generic document language in **Clinical templates** without opening a visit. Review example consent language with your clinic before use. The **Overdue tasks** card opens the staff queue; reception staff can also open a visit's tasks from **Schedule** without opening the clinical record. See [Clinical workflows](docs/wiki/Clinical-Workflows.md) for the steps and [Roles and permissions](docs/wiki/Roles-and-Permissions.md) for access to **Export record** in the patient chart.
+Open **Visit notes** after check-in and use **Consent forms**, **Discharge instructions**, or **Staff tasks**. Admins can edit generic document language in **Clinical templates** without opening a visit. Review example consent language with your clinic before use. On **Overview**, select **Open staff tasks** in the **Overdue tasks** panel to open the staff queue; reception staff can also open a visit's tasks from **Schedule** without opening the clinical record. See [Clinical workflows](docs/wiki/Clinical-Workflows.md) for the steps and [Roles and permissions](docs/wiki/Roles-and-Permissions.md) for access to **Export record** in the patient chart.
 
 Exports include issued prescriptions, structured lab orders, and analyte results. Date filters use each result's observation date in the clinic's time zone.
 
@@ -253,7 +253,7 @@ Use **SMS Inbox** to share, assign, and reply to client text threads, and **Surv
 
 ## Daily reports
 
-**Overview** shows today's clinic-local metrics: appointments, no-shows, patients on site (including boarding), ready for checkout, checked out, and overdue staff tasks. Metrics are shown only to staff with the corresponding permissions. Staff with financial report access can see today's net revenue in **Reports → Daily overview**.
+**Overview** is the clinic’s operational console. Its compact top bar shows the clinic-local date and offers **Status board** and **+ Book appointment** as permissions allow. On wider screens, today’s appointment queue sits beside a rail with the live **Clinic census** and **Overdue tasks**. Overview shows no financial figures. Staff with financial report access can see today's net revenue in **Reports → Daily overview**.
 
 Open **Reports** for **Daily overview**, **Financial** (sales, payments, and receivables), **Operations** (appointments, provider utilization, and client activity), or **Clinical & compliance** (reminder responses, unsigned records, live vaccine compliance for living patients, and controlled-drug movement, quantity, and discrepancy totals). The date-filtered tabs accept inclusive clinic-local date ranges. The on-site count, overdue task count, receivables aging, unsigned-record list, and open controlled-drug discrepancies reflect current state rather than a historical snapshot.
 
@@ -263,13 +263,13 @@ On **Reports → Financial**, choose a date range and use **Export QuickBooks CS
 
 Accounting downloads require both `reports.financial` and `reports.export`, escape formula-like text, and record a `report.exported` audit event.
 
-With report access and export permission, select **Export CSV** to download the selected report, or **Schedule daily email** to send a CSV to your own staff address at a clinic-local time. The dashboard email covers the day it is sent; other emails cover the previous clinic day. Patient-level clinical details are available only in the signed-in workspace and its on-demand export. The same `npm run reminders:work` process must be running with SMTP configured as above. It checks the recipient's current report access before sending; without SMTP, report schedules are not processed.
+With report access and export permission, select **Export CSV** to download the selected report, or **Schedule daily email** to send a CSV to your own staff address at a clinic-local time. The Daily overview email covers the day it is sent; other emails cover the previous clinic day. Patient-level clinical details are available only in the signed-in workspace and its on-demand export. The same `npm run reminders:work` process must be running with SMTP configured as above. It checks the recipient's current report access before sending; without SMTP, report schedules are not processed.
 
 The financial report's **Revenue by provider** groups net revenue by invoice-line provider and allocates invoice credits in proportion to pre-tax line amounts.
 
 For staff with task access, today's daily report includes **Overdue tasks**: incomplete tasks due before the current clinic-local date. Historical daily reports omit this current-state count.
 
-See the [Reports guide](docs/wiki/Reports.md) and the [original reporting screenshots in PR #17](https://github.com/openvetclinic/openvetclinic/pull/17).
+See the [Reports guide](docs/wiki/Reports.md).
 
 **Reports → Stock report** is a separate location- and date-filtered view for valuation at current catalog cost, unit turnover, expired and expiring stock, and shrinkage.
 
@@ -290,10 +290,10 @@ The server makes all PACS requests. By default it only connects to public HTTPS 
 ```sh
 docker compose up -d --wait
 npm run build
-node --test --test-concurrency=1 test/*.test.mjs
+npm test
 ```
 
-The integration tests, including the payment ledger suite, use temporary PostgreSQL databases and start isolated APIs on ports from 3001 through 3095 by default. Run them serially as shown above because some suites reuse offsets. The default Compose database user can create databases; if overriding `DATABASE_URL`, use a disposable test server and a role with that permission. `TEST_PORT` sets the base port; the labs and attachments suite uses the base plus 14. Run `npm run db:migrate` separately to apply migrations without seeding.
+The integration tests, including the payment ledger suite, use temporary PostgreSQL databases and start isolated APIs on ports from 3001 through 3095 by default. `npm test` runs test files serially because some suites reuse port offsets. The default Compose database user can create databases; if overriding `DATABASE_URL`, use a disposable test server and a role with that permission. `TEST_PORT` sets the base port; the labs and attachments suite uses the base plus 14. Run `npm run db:migrate` separately to apply migrations without seeding.
 
 The NF-2 and UX-10 tests also need Chrome or Chromium on `PATH` (or set `CHROME_BIN`). After building, run `npm run benchmark` for the Markdown report. The benchmark creates and drops its own seeded PostgreSQL database and picks a free port by default; the standalone command accepts `TEST_PORT` to choose a specific port. It measures a single local user with cold browser caching, using synthetic clinic history and 120 appointments across 15 doctors on the measured day. Workflow timings are scripted elapsed times from a ready workspace; the report counts activation clicks, with form values entered via keyboard-equivalent input, not human typing or thinking time.
 

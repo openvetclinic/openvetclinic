@@ -11,6 +11,12 @@ Open [http://localhost:3000](http://localhost:3000). Choose **Alex Rivera** (Adm
 
 To try the [client portal](Client-Portal), open **Client portal** on the sign-in page. In the local demo without SMTP, use `olivia@example.test` and follow the demo sign-in link.
 
+## Start from Overview
+
+The online **Overview** is the clinic’s operational console. The compact top bar shows the clinic-local date and offers **Status board** and **+ Book appointment**, as permissions allow. **Today’s appointment queue** shows visit status and row **Actions**. Select **View schedule** for other dates and calendar views. On wider screens, the rail beside the queue shows the live **Clinic census** by care area and **Overdue tasks**, with links to the status board and staff task queue.
+
+Overview does not show financial figures. For daily totals and, with financial report access, today’s net revenue, open [Reports → Daily overview](Reports).
+
 ## Use a keyboard or touch screen
 
 On the staff workspace, sign-in, client portal, and online booking screens, press **Tab** to reveal **Skip to main content** before moving through navigation. Use it to jump to the main screen area. Focus indicators show the active control, and shared dialogs expose their titles and any instructions to assistive technology. Appointment badges pair symbols with written statuses so color is not the only cue.
@@ -34,7 +40,7 @@ A keyboard-wedge reader acts like a keyboard. Configure it to send Enter or Tab 
 ## Demo walkthrough
 
 1. In [Clients & pets](Clients-and-Pets), find or create a client and an active pet. In **Edit client**, add a fictional household member and tag, then try **Client details** and **Filter by tag…**.
-2. Use **Book** or go to [Schedule](Schedule) and select **Book appointment**. Book for the current clinic-local date so the appointment appears on the board.
+2. Select **+ Book appointment** on **Overview**, use **Book** on the pet’s record, or select **Book appointment** in [Schedule](Schedule). Book for the current clinic-local date so the appointment appears on the board.
 3. On the [Status board](Status-Board), choose **Check in**, then **Move to room** and **With doctor**. In [Visit notes](Visit-Notes), insert the visit-type template, review the default exam findings, and watch the draft autosave. Select **Sign note**, then **Sign and lock**; try **Add addendum** to record a correction without changing the original.
 4. Try the [clinical workflows](Clinical-Workflows) for the same visit: prepare and sign a fictional consent, download the archived PDF, save discharge instructions, and assign a **Staff tasks** follow-up. Sending discharge email requires SMTP; use fictional addresses with a local mail catcher.
 5. In **Clients & pets**, open the client's **Account & Ledger** and record a small fictional deposit. Back on the board, select **Ready for checkout**, then open [Checkout](Checkout). Add a charge, apply the deposit as credit, and record a second fictional payment or leave a balance due. Review the entries on the receipt. Open **Search** and enter its invoice number (for example, `#123`) to return to checkout for that visit. In **Patient chart**, try **Export record**.
@@ -52,7 +58,7 @@ In **Staff roster**, open [My roster](Schedule#view-your-personal-roster) to see
 
 Use separate fictional records to try [duplicate merges, ownership transfers, and bereavement](Clients-and-Pets#merge-duplicate-records). Merges remove the source record, and marking a pet deceased cancels upcoming booked or confirmed appointments. To try a sympathy card without SMTP, choose **Log a card sent outside the app** under **More… → Ownership & bereavement**.
 
-The seed clinic uses America/Chicago time and USD. **Overview** shows today's appointments and permission-filtered metrics. Open [Reports](Reports) to see the clinic's daily snapshot, review a date range on another tab, or try **Export CSV** as the demo Admin. With staff task access, the **Overdue tasks** card opens the clinic task queue. Different [roles](Roles-and-Permissions) see different reports and actions.
+The seed clinic uses America/Chicago time and USD. Open [Reports](Reports) to see the clinic's daily snapshot, review a date range on another tab, or try **Export CSV** as the demo Admin. Different [roles](Roles-and-Permissions) see different reports and actions.
 
 To try the overnight theme, select **Dark mode** at the bottom of the sidebar, or choose **Switch to dark mode** in the palette. See [Account](Account#appearance) for how the preference is saved.
 

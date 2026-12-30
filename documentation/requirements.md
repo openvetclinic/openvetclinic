@@ -262,16 +262,16 @@ The demo sends sympathy cards only at staff request, with SMTP configured on the
 
 | ID | Requirement | Pri |
 |---|---|---|
-| RP-1 | Overview: appointments, no-shows, patients on site, and a link to staff tasks with the count of incomplete tasks due before today's clinic-local date (task access required). Today's revenue is available in the daily report with financial report access. | P0 |
+| RP-1 | Overview: today’s appointment queue, live on-site census, and overdue task list and count, as permissions allow. Incomplete tasks are overdue when due before today’s clinic-local date. Daily totals, including no-shows, are available in Reports → Daily overview, with today’s revenue shown only to staff with financial report access. | P0 |
 | RP-2 | Financial: revenue by period, category, provider; average transaction value; discounts given; AR aging; payments by method | P0 |
 | RP-3 | Operational: appointment utilization per provider, booking lead time, no-show rate, new vs returning clients, active patients (seen in 18 months) | P1 |
 | RP-4 | Clinical/compliance: vaccine compliance, reminder response rate, controlled drug reports, record unsigned > 24h | P1 |
 | RP-5 | Inventory reports by location and date range: closing stock value and shrinkage at current catalog cost; net usage divided by average opening/closing stock for turnover; expired and soon-to-expire lots with stock on hand | P1 |
 | RP-6 | Export any report to CSV; scheduled email reports | P1 |
 
-**Current implementation:** The [Reports guide](../docs/wiki/Reports.md) describes the four report types. RP-1 covers clinic-local activity, live on-site patients (including boarding), and overdue staff tasks. RP-2 and RP-3 provide financial and operations reports with date filters. RP-4 now includes live vaccine compliance for living patients (latest dose per antigen or vaccine name), controlled-drug movement counts and quantities, and current discrepancies from the latest witnessed counts, alongside reminder responses and records unsigned for more than 24 hours. RP-5 is available separately in the [Inventory stock report](../docs/wiki/Inventory.md#stock-report).
+**Current implementation:** The [Reports guide](../docs/wiki/Reports.md) describes the four report types. RP-1 separates the operational Overview console (today’s appointments, live on-site patients including boarding, and overdue staff tasks) from the Daily overview report. The console displays no financial figures. RP-2 and RP-3 provide financial and operations reports with date filters. RP-4 now includes live vaccine compliance for living patients (latest dose per antigen or vaccine name), controlled-drug movement counts and quantities, and current discrepancies from the latest witnessed counts, alongside reminder responses and records unsigned for more than 24 hours. RP-5 is available separately in the [Inventory stock report](../docs/wiki/Inventory.md#stock-report).
 
-RP-6 provides on-demand CSV and one daily email schedule per accessible report per staff member, with separate export permission. Daily dashboard email captures the day of sending; the other reports cover the previous clinic day, with current-state balances, unsigned records, and open controlled-drug discrepancies. Clinical email omits patient-level details. The SMTP worker rechecks the recipient's access before sending. The requirements above remain the product targets.
+RP-6 provides on-demand CSV and one daily email schedule per accessible report per staff member, with separate export permission. Daily overview email captures the day of sending; the other reports cover the previous clinic day, with current-state balances, unsigned records, and open controlled-drug discrepancies. Clinical email omits patient-level details. The SMTP worker rechecks the recipient's access before sending. The requirements above remain the product targets.
 
 ### 4.12 Administration and multi-location
 
