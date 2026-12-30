@@ -138,11 +138,11 @@ async function measurePerformance(browser, fixture, iterations) {
       await browser.navigate();
       await browser.wait('overview and bootstrap data', () => {
         const assets = performance.getEntriesByType('resource');
-        const bootstrap = ['branding', 'auth/me', 'clinic', 'clinic-settings', 'appointments', 'reports/daily'];
+        const bootstrap = ['branding', 'auth/me', 'clinic', 'clinic-settings', 'appointments', 'board/on-site', 'clinical-tasks'];
         return bootstrap.every(path => assets.some(entry => new URL(entry.name).pathname === '/api/v1/' + path &&
           entry.responseEnd > 0 && entry.responseStatus === 200)) &&
-          !!document.querySelector('.welcome h1') && !!document.querySelector('main tbody tr') &&
-          !!document.querySelector('.dashboard-metrics strong:not(.dashboard-unavailable)');
+          !!document.querySelector('.console-topline h1') && !!document.querySelector('.console-queue tbody tr') &&
+          !!document.querySelector('.console-census-total dd') && !!document.querySelector('.console-count');
       });
     }],
     ['Calendar (15 providers / 120 appointments to rendered grid)', 1000, async () => {
@@ -175,7 +175,7 @@ async function measureWorkflows(b, f) {
   const card = id => 'article[data-appointment-id="' + id + '"]';
   const fromBoard = ['#board', board];
   const fromChart = ['#chart/' + f.maple.patient_id, chart];
-  const fromOverview = ['', '.welcome h1'];
+  const fromOverview = ['', '.console-topline h1'];
   const fromCheckout = i => ['#checkout/' + f.payments[i].id, 'label.method select'];
   const openPalette = () => b.click('.palette-trigger');
   const chartTabs = '[aria-label="Chart sections"] button';
@@ -200,7 +200,7 @@ async function measureWorkflows(b, f) {
         .some(el => el.textContent === 'Maple'));
     } },
     { name: 'Book appointment', source: () => fromOverview, run: async i => {
-      await b.click('.welcome button', 'Book appointment');
+      await b.click('.console-topline button', 'Book appointment');
       await b.input('dialog input[placeholder="Name, phone or microchip"]', 'Olivia Bennett');
       await b.input('dialog form > .form-grid:first-of-type > label:nth-child(1) select', f.maple.client_id);
       await b.input('dialog form > .form-grid:first-of-type > label:nth-child(2) select', f.maple.patient_id);

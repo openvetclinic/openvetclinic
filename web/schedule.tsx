@@ -46,7 +46,9 @@ function shiftSummaryFor(shifts: StaffShift[], staffId: string, clinic: Clinic):
   return parts.join(' · ');
 }
 
-function AppointmentDetails({ appointment: a, clinic }: { appointment: Appointment; clinic: Clinic }) {
+function AppointmentDetails({ appointment: a, clinic, hideFinancialFigures }: {
+  appointment: Appointment; clinic: Clinic; hideFinancialFigures?: boolean;
+}) {
   const offline = useContext(OfflineWorkspace)?.offline;
   const window = [
     a.drop_off_at && 'Drop-off ' + formatTime(a.drop_off_at, clinic),
@@ -57,7 +59,7 @@ function AppointmentDetails({ appointment: a, clinic }: { appointment: Appointme
     {(a.is_telemedicine || a.video_link) && <span className="badge">Video visit</span>}
     {a.video_link && !offline && <a href={a.video_link} target="_blank" rel="noreferrer">Join video visit</a>}
     {a.booked_online && <span className="badge">Booked online</span>}
-    {a.deposit_required_cents > 0 && <small>Deposit required: {money(a.deposit_required_cents, clinic.currency)}</small>}
+    {!hideFinancialFigures && a.deposit_required_cents > 0 && <small>Deposit required: {money(a.deposit_required_cents, clinic.currency)}</small>}
     {a.series_id && <span className="badge" title={a.occurrence_index ? 'Occurrence ' + a.occurrence_index : undefined}>Series</span>}
     {window && <small>{window}</small>}
     {a.fasting_hours != null && <small>Fasting: {a.fasting_hours} hours</small>}
@@ -242,33 +244,44 @@ function ResourceBadges({ appointment, roomOnly = false }: { appointment: Appoin
   </div>;
 }
 
-export function AppointmentTable({ rows, clinic, user, onChange, onRescheduled, settings, settingsError }: {
+export function AppointmentTable({ rows, clinic, user, onChange, onRescheduled, settings, settingsError, overview, hideFinancialFigures }: {
   rows: Appointment[]; clinic: Clinic; user?: AuthUser; onChange: () => void; onRescheduled?: (date: string) => void;
-  settings?: ClinicSettingsResponse; settingsError?: string;
+  settings?: ClinicSettingsResponse; settingsError?: string; overview?: boolean; hideFinancialFigures?: boolean;
 }) {
   const offline = useContext(OfflineWorkspace)?.offline;
   const [reminder, setReminder] = useState<Appointment>();
   if (!rows.length) return <Empty>No appointments for this day.</Empty>;
-  return <><div className="table-scroll"><table>
-    <thead><tr><th>Time</th><th>Patient / client</th><th>Visit type / staff</th><th>Status</th><th>Actions</th></tr></thead>
-    <tbody>{rows.map(a => <tr key={a.id} className={a.needs_scheduling_review ? 'row-flagged' : ''}>
-      <td className="time">{formatTime(a.starts_at, clinic)}</td>
-      <td><div className="table-patient"><PetIcon species={a.species} /><div><strong>{a.patient}</strong><small>{a.client}</small>
-        {a.alerts && <small className="patient-alert">Alert: {a.alerts}</small>}</div></div></td>
-      <td>
-        <strong className="type-title"><i className="type-dot" style={{ background: a.type_color || 'var(--green)' }} />{a.type}</strong>
-        <small>{a.provider}{a.technician ? ` + ${a.technician} (Tech)` : ''}</small>
-        <ResourceBadges appointment={a} />
-        {a.needs_scheduling_review && <small className="review-flag">Needs review: {a.scheduling_review_note || 'Availability changed'}</small>}
-        <AppointmentDetails appointment={a} clinic={clinic} />
-      </td>
-      <td><AppointmentStatus appointment={a} />
-        {!offline && can(user, 'appointments.read') && <button className="btn compact link-btn" onClick={() => setReminder(a)}>
-          Messages<span className="sr-only"> for {a.patient}</span>
-        </button>}</td>
-      <td><AppointmentActions appointment={a} clinic={clinic} user={user} onChange={onChange} onRescheduled={onRescheduled}
-        settings={settings} settingsError={settingsError} /></td>
-    </tr>)}</tbody>
+  return <><div className="table-scroll" role={overview ? 'region' : undefined}
+    aria-label={overview ? 'Appointment queue table' : undefined} tabIndex={overview ? 0 : undefined}><table>
+    <thead><tr><th scope="col">Time</th><th scope="col">Patient / client</th><th scope="col">{overview ? 'Visit / provider' : 'Visit type / staff'}</th>
+      <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+    <tbody>{rows.map(a => {
+      const messages = !offline && can(user, 'appointments.read') && <button className="btn compact link-btn" onClick={() => setReminder(a)}>
+        Messages<span className="sr-only"> for {a.patient}</span>
+      </button>;
+      const actions = <AppointmentActions appointment={a} clinic={clinic} user={user} onChange={onChange} onRescheduled={onRescheduled}
+        settings={settings} settingsError={settingsError} />;
+      const details = <><ResourceBadges appointment={a} />
+        <AppointmentDetails appointment={a} clinic={clinic} hideFinancialFigures={overview || hideFinancialFigures} /></>;
+      return <tr key={a.id} className={a.needs_scheduling_review ? 'row-flagged' : ''}>
+        <td className="time"><time dateTime={a.starts_at}>{formatTime(a.starts_at, clinic)}</time></td>
+        <td><div className="table-patient"><PetIcon species={a.species} /><div>
+          {overview && can(user, 'clinical.read') ? <a href={'#chart/' + a.patient_id}>{a.patient}</a> : <strong>{a.patient}</strong>}
+          <small>{a.client}{overview && (a.patients?.length ?? 0) > 1 && ' · Multi-pet'}</small>
+          {a.alerts && <small className="patient-alert">Alert: {a.alerts}</small>}</div></div></td>
+        <td>
+          <strong className="type-title">{!overview && <i className="type-dot" style={{ background: a.type_color || 'var(--green)' }} />}{a.type}</strong>
+          <small>{a.provider}{a.technician ? ` + ${a.technician} (Tech)` : ''}</small>
+          {a.needs_scheduling_review && <small className="review-flag">Needs review: {a.scheduling_review_note || 'Availability changed'}</small>}
+          {!overview && details}
+        </td>
+        <td><AppointmentStatus appointment={a} />{!overview && messages}</td>
+        <td>{overview ? <details className="console-row-actions">
+          <summary className="btn compact">Actions<span className="sr-only"> for {a.patient}</span></summary>
+          <div className="console-row-tools">{details}{messages}{actions}</div>
+        </details> : actions}</td>
+      </tr>;
+    })}</tbody>
   </table></div>{!offline && reminder && <ReminderHistory id={reminder.id} patient={reminder.patient}
     clinic={clinic} onClose={() => setReminder(undefined)} />}</>;
 }
@@ -292,10 +305,10 @@ function ClinicDayBanner({ settings, day, clinic }: { settings?: ClinicSettingsR
   </aside>;
 }
 
-export function Schedule({ rows, clinic, user, day, setDay, book, onChange, section, view, setView, settings, settingsError, pending, unavailable = false }: {
+export function Schedule({ rows, clinic, user, day, setDay, book, onChange, section, view, setView, settings, settingsError, pending, unavailable = false, hideFinancialFigures }: {
   rows: Appointment[]; clinic: Clinic; user?: AuthUser; day: string; setDay: (date: string) => void; book: () => void; onChange: () => void;
   section?: string; view: ScheduleView; setView: (view: ScheduleView) => void; settings?: ClinicSettingsResponse;
-  settingsError: string; pending: boolean; unavailable?: boolean;
+  settingsError: string; pending: boolean; unavailable?: boolean; hideFinancialFigures?: boolean;
 }) {
   const offline = useContext(OfflineWorkspace)?.offline;
   const activeSection = offline ? 'appointments' : scheduleSections.find(([key]) => key === section)?.[0] ?? 'appointments';
@@ -377,7 +390,7 @@ export function Schedule({ rows, clinic, user, day, setDay, book, onChange, sect
       </div>
 
       {pending ? <LoadingSkeleton label="Loading calendar…" /> : unavailable ? null : view === 'list' ? (
-        <AppointmentTable rows={filtered} {...actions} />
+        <AppointmentTable rows={filtered} {...actions} hideFinancialFigures={hideFinancialFigures} />
       ) : view === 'rooms' ? (
         <RoomCalendar rows={filtered} dayRows={rows} {...actions} />
       ) : view === 'week' ? (

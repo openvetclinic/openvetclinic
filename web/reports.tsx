@@ -4,7 +4,7 @@ import { canViewReport, reportKinds, reportTitles } from '../shared/reporting.js
 import type { Report, ReportColumn, ReportKind, ReportSchedule, ReportValue } from '../shared/reporting.js';
 import { api, can, errorText, formatDay, money, formatDateTime } from './api.js';
 import type { AuthUser, Clinic } from './api.js';
-import { Alert, alertTierLabels, Dialog, Empty, formValues, Icon } from './ui.js';
+import { Alert, alertTierLabels, Dialog, Empty, formValues } from './ui.js';
 
 const tabLabels: Record<ReportKind, string> = { daily: 'Daily overview', financial: 'Financial', operational: 'Operations', clinical: 'Clinical & compliance' };
 const descriptions: Record<ReportKind, string> = {
@@ -34,46 +34,6 @@ function display(value: ReportValue, column: ReportColumn, currency: string) {
   if (column.format === 'percent') return decimal.format(Number(value)) + '%';
   if (typeof value === 'number') return decimal.format(value);
   return value;
-}
-
-const dashboardCards = [
-  ['Appointments', 'Appointments today', 'calendar', 'neutral', '#schedule'],
-  ['No-shows', 'No-shows today', 'calendar', 'violet', '#schedule'],
-  ['Patients on site', 'Patients on site', 'paw', 'blue', '#board'],
-  ['Ready for checkout', 'Ready for checkout', 'receipt', 'violet', '#board'],
-  ['Checked out', 'Checked out today', 'check', 'green', '#board'],
-  ['Overdue tasks', 'Overdue tasks', 'clock', 'neutral', '#tasks'],
-] as const;
-
-export function DashboardMetrics({ user, revision, today }: { user: AuthUser; revision: number; today: string }) {
-  const [report, setReport] = useState<Report>();
-  const [error, setError] = useState('');
-  const schedule = can(user, 'appointments.read');
-  const tasks = can(user, 'clinical.tasks');
-  const allowed = canViewReport(user.permissions, 'daily') && (schedule || tasks);
-  useEffect(() => {
-    if (!allowed) return;
-    let active = true;
-    api<Report>('reports/daily', 'GET', undefined, { passive: true })
-      .then(result => { if (active) { setReport(result); setError(''); } })
-      .catch(err => { if (active) { setReport(undefined); setError(errorText(err)); } });
-    return () => { active = false; };
-  }, [allowed, schedule, tasks, revision, today]);
-  if (!allowed) return null;
-  const metrics = new Map(report?.sections.flatMap(section => section.rows.map(row =>
-    [row.metric, display(row.value, section.columns[1], report.currency)] as const)));
-  return <>
-    <Alert error={error} />
-    <section aria-label="Today's metrics" className="metrics dashboard-metrics">
-      {dashboardCards.filter(([name]) => name === 'Overdue tasks' ? tasks : schedule)
-        .map(([name, label, icon, tone, href]) =>
-          <a className="panel metric" href={href} key={name}>
-            <div><span className={'metric-icon tone-' + tone}><Icon name={icon} /></span><Icon name="arrow" size={16} /></div>
-            <strong className={!metrics.has(name) ? 'dashboard-unavailable' : undefined}>
-              {metrics.get(name) ?? (error ? 'Unavailable' : 'Loading…')}</strong><span>{label}</span>
-          </a>)}
-    </section>
-  </>;
 }
 
 function EmailSchedule({ kind, user, timeZone }: { kind: ReportKind; user: AuthUser; timeZone: string }) {
