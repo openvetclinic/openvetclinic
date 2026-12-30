@@ -9,6 +9,7 @@ import pg from 'pg';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
+import { withBrowser } from '../scripts/benchmark-browser.mjs';
 import { contrastRatio, THEME_PRESETS, validateBrandingContrast } from '../dist/shared/branding.js';
 import { formatWeight, kgToLb, lbToKg, parseWeightInUnit } from '../dist/shared/weight.js';
 
@@ -114,6 +115,45 @@ test('Overview queues show clinic-local appointment status, empty and unavailabl
   assert.match(render({ rows: [], unavailable: true }), /Appointment queue unavailable/);
   assert.doesNotMatch(render({ user: { permissions: ['clinical.tasks'] } }), /appointment queue|Clinic census/);
   assert.doesNotMatch(render({ user: { permissions: ['appointments.read'] } }), /Overdue tasks|#chart\/|#visit\/|Change status/);
+});
+
+test('Overview refetches overdue tasks without access to board events', async t => {
+  const vite = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 0, ws: false },
+    plugins: [{ name: 'overview-test', configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.url !== '/') return next();
+        const html = await server.transformIndexHtml('/', `<div id="root"></div><script type="module">
+          import { createElement } from 'react';
+          import { createRoot } from 'react-dom/client';
+          import { Overview } from '/web/overview.tsx';
+          const interval = window.setInterval;
+          window.setInterval = (callback, ms) => interval(callback, ms === 30_000 ? 100 : ms);
+          window.fetch = async (path) => {
+            if (path !== '/api/v1/clinical-tasks?status=overdue') throw new Error('Unexpected request: ' + path);
+            return window.taskResults === null ? Response.json({ message: 'Tasks unavailable' }, { status: 500 })
+              : Response.json(window.taskResults);
+          };
+          window.taskResults = [{ id: 'task-1', title: 'Call Maple', due_on: '2026-07-22', patient: 'Maple',
+            assignee: 'Dr. Chen', appointment_id: 'appointment-1' }];
+          createRoot(document.querySelector('#root')).render(createElement(Overview, {
+            clinic: { today: '2026-07-23' }, user: { permissions: ['clinical.tasks'] }, revision: 0, connection: 'connecting',
+          }));
+        </script>`);
+        res.setHeader('Content-Type', 'text/html');
+        res.end(html);
+      });
+    } }],
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  await withBrowser('http://127.0.0.1:' + vite.httpServer.address().port, async browser => {
+    await browser.navigate();
+    await browser.wait('initial task', () => document.querySelector('.console-tasks li')?.textContent.includes('Call Maple'));
+    await browser.evaluate(() => { window.taskResults = []; });
+    await browser.wait('completed task removed', () => document.body.textContent.includes('No overdue staff tasks.'));
+    await browser.evaluate(() => { window.taskResults = null; });
+    await browser.wait('tasks request error', () => document.querySelector('[role=alert]')?.textContent.includes('Tasks unavailable'));
+  });
 });
 
 test('contrast, locale and weight display helpers', async t => {

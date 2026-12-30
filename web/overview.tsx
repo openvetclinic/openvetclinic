@@ -11,15 +11,30 @@ type QueueProps = {
 
 type OverdueTask = { id: string; title: string; due_on: string; patient: string; assignee: string; appointment_id: string };
 
-function useOverviewRead<T>(path: string, revision: number, today: string) {
+function useOverviewRead<T>(path: string, revision: number, today: string, poll = false) {
   const [result, setResult] = useState<{ data?: T; error?: string }>({});
   useEffect(() => {
     const request = new AbortController();
-    api<T>(path, 'GET', undefined, { passive: true, signal: request.signal })
-      .then(data => { if (!request.signal.aborted) setResult({ data }); })
-      .catch(error => { if (!request.signal.aborted) setResult({ error: errorText(error) }); });
-    return () => request.abort();
-  }, [path, revision, today]);
+    let pending = false;
+    const read = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        const data = await api<T>(path, 'GET', undefined, { passive: true, signal: request.signal });
+        if (!request.signal.aborted) setResult({ data });
+      } catch (error) {
+        if (!request.signal.aborted) setResult({ error: errorText(error) });
+      } finally {
+        pending = false;
+      }
+    };
+    void read();
+    const timer = poll ? window.setInterval(read, 30_000) : undefined;
+    return () => {
+      if (timer !== undefined) window.clearInterval(timer);
+      request.abort();
+    };
+  }, [path, revision, today, poll]);
   return result;
 }
 
@@ -52,8 +67,8 @@ function ClinicCensus({ revision, today, connection }: { revision: number; today
   </section>;
 }
 
-function OverdueTasks({ revision, clinic }: { revision: number; clinic: Clinic }) {
-  const { data: tasks, error } = useOverviewRead<OverdueTask[]>('clinical-tasks?status=overdue', revision, clinic.today);
+function OverdueTasks({ revision, clinic, poll }: { revision: number; clinic: Clinic; poll: boolean }) {
+  const { data: tasks, error } = useOverviewRead<OverdueTask[]>('clinical-tasks?status=overdue', revision, clinic.today, poll);
   return <section className="panel console-panel" aria-labelledby="console-tasks-heading">
     <header className="console-panel-head">
       <div><div className="console-kicker"><Icon name="clock" size={14} /> Follow-up queue</div><h2 id="console-tasks-heading">Overdue tasks</h2></div>
@@ -98,7 +113,7 @@ export function Overview({ revision, connection, ...queue }: QueueProps & { revi
     {appointments && <AppointmentQueue {...queue} />}
     <div className="console-rail">
       {appointments && <ClinicCensus revision={revision} today={clinic.today} connection={connection} />}
-      {tasks && <OverdueTasks revision={revision} clinic={clinic} />}
+      {tasks && <OverdueTasks revision={revision} clinic={clinic} poll={!appointments} />}
     </div>
   </div>;
 }
