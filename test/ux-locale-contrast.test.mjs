@@ -85,6 +85,37 @@ test('status badges have non-color cues and shared dialogs have unique accessibl
   assert.match(renderToStaticMarkup(createElement(OnlineBooking)), /<\/nav><\/header><main id="main-content" tabindex="-1">/);
 });
 
+test('Overview queues show clinic-local appointment status, empty and unavailable states', async t => {
+  const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } });
+  t.after(() => vite.close());
+  const { Overview } = await vite.ssrLoadModule('/web/overview.tsx');
+  const appointment = { id: 'appointment-1', patient_id: 'patient-1', patient: 'Maple', client: 'Olivia Bennett',
+    species: 'dog', type: 'Wellness', provider: 'Dr. Chen', status: 'checked_in', starts_at: '2026-07-23T13:00:00Z',
+    deposit_required_cents: 3000, has_visit: true };
+  const render = props => renderToStaticMarkup(createElement(Overview, {
+    clinic: { ...localized, today: '2026-07-23' },
+    user: { permissions: ['appointments.read', 'appointments.status', 'clinical.read', 'clinical.tasks'] },
+    rows: [appointment], onChange() {}, revision: 0, connection: 'connecting', pending: false, unavailable: false, ...props,
+  }));
+  const markup = render();
+  assert.match(markup, /appointment queue/);
+  assert.match(markup, />14:00<\/time>/);
+  assert.match(markup, /href="#chart\/patient-1">Maple<\/a>/);
+  assert.match(markup, /Checked in/);
+  assert.match(markup, /Actions<span class="sr-only"> for Maple/);
+  assert.match(markup, /Messages<span class="sr-only"> for Maple/);
+  assert.match(markup, /href="#visit\/appointment-1"/);
+  assert.match(markup, /aria-label="Change status for Maple"/);
+  assert.match(markup, /Loading clinic census/);
+  assert.match(markup, /Loading staff tasks/);
+  assert.doesNotMatch(markup, /Deposit|Revenue|30\.00/);
+  assert.match(render({ rows: [] }), /No appointments for this day/);
+  assert.match(render({ rows: [], pending: true }), /Loading appointments/);
+  assert.match(render({ rows: [], unavailable: true }), /Appointment queue unavailable/);
+  assert.doesNotMatch(render({ user: { permissions: ['clinical.tasks'] } }), /appointment queue|Clinic census/);
+  assert.doesNotMatch(render({ user: { permissions: ['appointments.read'] } }), /Overdue tasks|#chart\/|#visit\/|Change status/);
+});
+
 test('contrast, locale and weight display helpers', async t => {
   const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, ws: false } });
   t.after(() => vite.close());

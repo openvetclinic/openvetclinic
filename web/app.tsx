@@ -31,11 +31,12 @@ import { canResumeOffline, clearOfflineReads, completePendingStaffLogout, displa
 import { OpenCharts, PatientWorkspace } from './patient-context.js';
 import { Registry } from './registry.js';
 import { ReminderSettings } from './reminders.js';
-import { DashboardMetrics, ReportsScreen } from './reports.js';
+import { ReportsScreen } from './reports.js';
 import { ReceivablesScreen } from './ar.js';
 import { InventoryScreen, StockReportScreen } from './inventory.js';
 import { RosterScreen } from './roster.js';
-import { AppointmentTable, Board, Booking, Schedule } from './schedule.js';
+import { Board, Booking, Schedule } from './schedule.js';
+import { Overview } from './overview.js';
 import { appointmentQuery, type ScheduleView } from './schedule-calendar.js';
 import { SmsInbox } from './sms-inbox.js';
 import { isTypingTarget, matchesLetter, navigationShortcut, navigationShortcuts, workflowShortcuts } from './shortcuts.js';
@@ -93,6 +94,11 @@ const nav: readonly [string, string, 'home' | 'calendar' | 'board' | 'clock' | '
   ['integrations', 'Integrations', 'shield', 'integrations.manage'],
 ];
 const route = () => (location.hash.slice(1) || 'overview').split('/', 3);
+const overviewNavGroups = [
+  ['Front desk', ['overview', 'schedule', 'board', 'tasks', 'clients', 'sms-inbox']],
+  ['Clinical', ['inpatient', 'labs', 'imaging', 'refills', 'controlled-drugs']],
+  ['Practice', ['roster', 'boarding', 'grooming', 'inventory', 'reports']],
+] as const;
 
 function App() {
   const [[page, id, detail], setRoute] = useState(route);
@@ -667,20 +673,30 @@ function App() {
       {themeError && <Alert error={themeError} />}{palette}</>;
   }
 
-  return <OfflineWorkspace.Provider value={sync}><PatientWorkspace key={scope || user.id}><UndoWorkspace><SkipLink /><div className="shell">
+  const onlineOverview = page === 'overview' && !offline;
+  const renderNavLink = ([target, label, icon]: typeof nav[number]) => <a key={target} className={activePage === target ? 'selected' : ''}
+    aria-current={activePage === target ? 'page' : undefined} href={'#' + target} {...navigationShortcut(target)}><Icon name={icon} /> {label}</a>;
+  const workspaceNav = visibleNav.filter(([target]) => target !== 'integrations');
+  return <OfflineWorkspace.Provider value={sync}><PatientWorkspace key={scope || user.id}><UndoWorkspace><SkipLink /><div className={'shell' + (onlineOverview ? ' console-shell' : '')}>
     <aside className="sidebar">
       <a className="brand" href="#overview">
         <img className="brand-logo" src={branding?.logo_data_url ?? '/clinic.svg'} alt="" />
         <div><strong>{clinicDisplayName}</strong><small>{branding?.tagline ?? 'PRACTICE WORKSPACE'}</small></div>
       </a>
       <div className="clinic-name">
-        <span className="clinic-mark">{clinicDisplayName.slice(0, 1).toUpperCase()}</span>
-        <div><strong>{clinicDisplayName}</strong><small>{clinicLocation}</small></div>
+        <span className="clinic-mark">{onlineOverview ? <Icon name="kennel" size={17} /> : clinicDisplayName.slice(0, 1).toUpperCase()}</span>
+        <div><strong>{onlineOverview ? clinicLocation : clinicDisplayName}</strong><small>{onlineOverview ? 'Clinic location' : clinicLocation}</small></div>
       </div>
       <nav aria-label="Main navigation">
-        <div className="nav-caption">WORKSPACE</div>
-        {visibleNav.filter(([target]) => target !== 'integrations').map(([target, label, icon]) => <a key={target} className={activePage === target ? 'selected' : ''}
-          aria-current={activePage === target ? 'page' : undefined} href={'#' + target} {...navigationShortcut(target)}><Icon name={icon} /> {label}</a>)}
+        {onlineOverview ? <>
+          {overviewNavGroups.map(([label, targets]) => {
+            const links = targets.flatMap(target => workspaceNav.filter(([entry]) => entry === target));
+            return links.length > 0 && <div className="console-nav-group" key={label}><div className="nav-caption">{label}</div>{links.map(renderNavLink)}</div>;
+          })}
+          <div className="console-nav-group"><div className="nav-caption">More</div>
+            {workspaceNav.filter(([target]) => !overviewNavGroups.some(([, targets]) => targets.some(entry => entry === target))).map(renderNavLink)}
+          </div>
+        </> : <><div className="nav-caption">WORKSPACE</div>{workspaceNav.map(renderNavLink)}</>}
         {can(user, 'integrations.manage') && <>
           <div className="nav-caption">ADMINISTRATION</div>
           <a className={activePage === 'integrations' ? 'selected' : ''} aria-current={activePage === 'integrations' ? 'page' : undefined}
@@ -713,8 +729,15 @@ function App() {
     </aside>
     <div className="workspace">
       <header className="topbar">
-        <span><strong>Workspace</strong><span className="slash">/</span>
-          {pageTitle}</span>
+        {onlineOverview ? <div className="console-topline">
+          <div><div className="console-kicker">Practice workspace</div><h1>Clinic overview</h1></div>
+          <div className="actions">
+            {clinic && <time dateTime={clinic.today} className="console-date"><Icon name="calendar" size={16} /> {formatDay(clinic.today, clinic)}</time>}
+            {can(user, 'appointments.read') && <a href="#board" className="btn compact"><Icon name="board" size={16} /> Status board</a>}
+            {can(user, 'appointments.book') && <button className="btn primary compact" disabled={!clinic} title="Book appointment (Alt+B)"
+              aria-keyshortcuts="Alt+B" onClick={() => setBooking({})}><Icon name="plus" size={16} /> Book appointment</button>}
+          </div>
+        </div> : <span><strong>Workspace</strong><span className="slash">/</span>{pageTitle}</span>}
         <div className="topbar-right">
           <button type="button" className="btn compact palette-trigger" disabled={offline} aria-keyshortcuts="Control+k Meta+k"
             title="Search workspace (Ctrl+K / Cmd+K); find patients (G then P)"
@@ -768,10 +791,11 @@ function App() {
         {clinic && (offline && !['overview', 'schedule', 'board', 'chart'].includes(page)
           ? <p>This page needs a connection. <a href="#schedule">Open the offline schedule</a>.</p>
           : <>
-          {page === 'overview' && !offline && <Overview clinic={clinic} user={user} rows={rows} revision={revision} book={() => setBooking({})} onChange={refresh}
-            settings={clinicSettings} settingsError={settingsError} />}
+          {onlineOverview && <Overview clinic={clinic} user={user} rows={rows} revision={revision} connection={connection}
+            onChange={refresh} settings={clinicSettings} settingsError={settingsError}
+            pending={appointments?.path !== appointmentPath && !error} unavailable={appointments?.path !== appointmentPath && !!error} />}
           {(page === 'schedule' || (page === 'overview' && offline)) && (can(user, 'appointments.read')
-            ? <Schedule clinic={clinic} user={user} rows={rows} day={page === 'schedule' ? day || clinic.today : clinic.today}
+            ? <Schedule clinic={clinic} user={user} rows={rows} hideFinancialFigures={page === 'overview'} day={page === 'schedule' ? day || clinic.today : clinic.today}
                 setDay={page === 'schedule' ? setDay : date => { setDay(date); location.hash = 'schedule'; }}
                 book={() => setBooking({})} onChange={refresh} section={id} view={page === 'schedule' ? scheduleView : 'list'}
                 setView={page === 'schedule' ? setScheduleView : view => { setScheduleView(view); location.hash = 'schedule'; }}
@@ -874,29 +898,6 @@ function AccessDenied() {
     <p className="muted" style={{ marginTop: 8 }}>Your current role does not have permission to view this page.</p>
     <p style={{ marginTop: 14 }}><a className="btn" href="#overview">Back to overview</a></p>
   </section>;
-}
-
-function Overview({ clinic, user, rows, revision, book, onChange, settings, settingsError }: {
-  clinic: Clinic; user: AuthUser; rows: Appointment[]; revision: number; book: () => void; onChange: () => void;
-  settings?: ClinicSettingsResponse; settingsError: string;
-}) {
-  return <>
-    <section className="welcome">
-      <div className="welcome-content"><div className="eyebrow"><Icon name="calendar" size={16} /> {formatDay(clinic.today)}</div>
-        <h1>Clinic overview</h1><p>Plan the day, track patients, and keep visits moving from arrival to checkout.</p>
-        <div className="actions">
-          {can(user, 'appointments.book') && <button className="btn hero-btn" title="Book appointment (Alt+B)"
-            aria-keyshortcuts="Alt+B" onClick={book}><Icon name="plus" /> Book appointment</button>}
-          {can(user, 'appointments.read') && <a href="#board" className="btn hero-link">Open status board <Icon name="arrow" /></a>}
-        </div>
-      </div>
-      <img className="hero-art" src="/workspace.svg" alt="" />
-    </section>
-    <DashboardMetrics user={user} revision={revision} today={clinic.today} />
-    {can(user, 'appointments.read') && <section className="panel"><div className="panel-head"><div><h2>Today’s appointments</h2>
-      <p>Schedule and visit progress at a glance.</p></div><a className="btn" href="#schedule">View schedule <Icon name="arrow" size={16} /></a></div>
-      <AppointmentTable clinic={clinic} user={user} rows={rows} onChange={onChange} settings={settings} settingsError={settingsError} /></section>}
-  </>;
 }
 
 registerServiceWorker();
