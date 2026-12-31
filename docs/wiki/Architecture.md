@@ -209,6 +209,12 @@ See [Client portal API](API#client-portal), [staff request APIs](API#staff-porta
 - **Identity:** Staff sign in with an email and password (plus optional TOTP MFA) or through optional clinic-configured [OIDC Single Sign-On](#staff-sign-in-mfa-and-oidc-sso). PostgreSQL stores sessions and staff roles; the global Nest guard checks the session and route permissions. UI actions are also permission-gated. Public branding loads before sign-in.
 - **Storage:** PostgreSQL is the system of record. Unsynced SOAP and addendum drafts use plaintext browser `localStorage`, scoped to the staff account, clinic location, and visit; they are not a shared or encrypted offline chart. Recovery checks the server note version before syncing a draft. Checkout edits remain tab-local.
 
+## Messaging provider settings
+
+Migration `076_messaging_providers.sql` adds `integrations.smtp_config` and `integrations.twilio_config`, each keyed by tenant and clinic location. Staff with `integrations.manage` manage the settings in [Admin → Integrations](Integrations#configure-email-and-sms-providers). SMTP passwords and Twilio auth tokens are encrypted at rest with AES-256-GCM using `MESSAGING_ENCRYPTION_KEY` or `SESSION_SECRET`; the settings API returns only redacted summaries.
+
+The API resolves providers on demand and the reminder worker reloads settings every loop. Saved settings override the process environment per channel. Clearing a saved row restores that channel's [environment fallback](Admin-Deployment#configure-email-smtp) without restarting the worker. The worker loads each channel independently and can still process scheduled reports if SMTP loads when SMS does not. Manual API delivery paths that resolve both providers load them sequentially.
+
 ## Communications and intake
 
 `037_communications_status_intake.sql` adds location-scoped `clinical.patient_communications` and `clinical.intake_form_requests`. Both link to the patient and client, with optional visit links. Communications can also reference an appointment or admission; intake always references an appointment. Client and patient merges relink both tables, and client merges revoke outstanding source-client intake links.

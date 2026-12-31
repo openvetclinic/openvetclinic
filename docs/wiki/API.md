@@ -77,7 +77,7 @@ Client and patient data is tenant-scoped; appointments and invoices are scoped t
 | `POST /integrations/webhooks/deliveries/:id/retry` | Makes a failed or scheduled retry due immediately, unless an attempt is in flight. A failed delivery gets a fresh attempt budget; an already scheduled retry retains its attempt count. |
 | `POST /integrations/webhooks/deliveries/process` | Requests a pass over due deliveries and returns the number processed. Automatic delivery does not require calling this route. |
 
-The [PACS settings routes](#imaging-and-pacs) use the same permission.
+The [messaging provider settings](#messaging-provider-settings) and [PACS settings routes](#imaging-and-pacs) use the same permission.
 
 Key lifecycle actions and webhook administration actions are audited.
 
@@ -90,6 +90,25 @@ Subscriptions send JSON POSTs to HTTPS destinations that resolve to public IP ad
 A 2xx response completes delivery. Other responses and network failures retry with exponential backoff (30 seconds, 60 seconds, 120 seconds, and so on), up to the retry count captured when the event was queued. Staff can inspect and retry deliveries in **Delivery logs**. Paused subscriptions do not queue new operational events and do not attempt already queued operational deliveries until resumed. Clinic cutover CSV imports do not emit per-record webhooks.
 
 See [Integrations](Integrations) for setup and recovery in the staff workspace.
+
+## Messaging provider settings
+
+These staff routes require `integrations.manage`; a public API key does not authorize them. All six return a redacted summary with HTTP 200 on success.
+
+| Route | Request and behavior |
+| --- | --- |
+| `GET /integrations/messaging/email` | No body. Read the clinic's effective SMTP settings. |
+| `PUT /integrations/messaging/email` | Send `host`, integer `port` (1–65535), boolean `secure` (`true` for implicit TLS, `false` for STARTTLS), `username` (empty for no authentication), `from_address`, and optional `password`. The host must resolve to a public IP address. |
+| `DELETE /integrations/messaging/email` | No body. Delete the saved SMTP settings and return the environment or unconfigured summary. |
+| `GET /integrations/messaging/sms` | No body. Read the clinic's effective Twilio settings. |
+| `PUT /integrations/messaging/sms` | Send `account_sid` (`AC` plus 32 hex digits), `from_number` (international format: `+` and 8–15 digits starting with a nonzero digit), and optional `auth_token`. |
+| `DELETE /integrations/messaging/sms` | No body. Delete the saved Twilio settings and return the environment or unconfigured summary. |
+
+Every summary includes `source` (`saved`, `environment`, or `unconfigured`) and boolean `has_secret`. For saved or valid environment settings, email also returns `host`, `port`, `secure`, `username`, and `from_address`; SMS returns `account_sid` and `from_number`. No secret or ciphertext is returned. Partial or invalid environment settings return only `{"source":"environment","has_secret":false}`; this is not a delivery health check.
+
+PUT requires all non-secret fields and rejects invalid or unknown fields with 400. Omit the secret or pass an empty string to retain a saved SMTP password only when the host, port, security mode, and username are unchanged, or to retain a saved Twilio token only when the Account SID is unchanged. A new authenticated SMTP login or Twilio account requires a secret; a secret from the environment cannot be retained this way. SMTP without authentication must not include a nonempty password.
+
+Saves audit `integrations.smtp.updated` or `integrations.twilio.updated`. Deleting an existing saved row audits `integrations.smtp.cleared` or `integrations.twilio.cleared`. Audit events exclude credentials. See [Admin Integrations](Integrations#configure-email-and-sms-providers) for setup and [deployment](Admin-Deployment#configure-email-smtp) for environment fallback.
 
 ## Staff onboarding
 
@@ -330,6 +349,8 @@ The booking and rescheduling writes recheck availability. An hours or closure co
 Procedure writes accept `drop_off_time` and `pick_up_time` as clinic-local times on the appointment date, `pre_op_instructions` (up to 2,000 characters), and `fasting_hours` (integer 1–72). Drop-off cannot follow the start and pick-up cannot precede the end. Full appointment reads, including `GET /board`, include the stored `drop_off_at` and `pick_up_at` timestamps, local time fields, instructions, fasting hours, and any `series_id` and `occurrence_index`. See [Schedule](Schedule#procedure-windows-and-messages) for template tokens and delivery rules.
 
 ## Client outreach
+
+The API verifies Twilio inbound messages and appointment status callbacks with the [effective Twilio settings](#messaging-provider-settings), whether saved or supplied by the environment.
 
 | Method and path | Permission | Behavior |
 | --- | --- | --- |
@@ -685,7 +706,7 @@ Document templates are scoped to the clinic location, not an appointment. The st
 | `GET /appointments/:appointmentId/clinical-documents/consent/:formId/archive.pdf` | `clinical.read` | Downloads the stored PDF; returns 409 until signed. |
 | `POST /appointments/:appointmentId/clinical-documents/discharge` | `clinical.write` | Saves an immutable copy of `title` and `body`. |
 | `POST /appointments/:appointmentId/clinical-documents/discharge/:instructionId/email` | `clinical.write` | Sends the saved copy over SMTP to `recipient`, which must match the current client email. Returns 409 if the address changed or an attempt already exists, and 503 if email is not configured or provider acceptance cannot be confirmed. |
-| `POST /appointments/:appointmentId/clinical-documents/discharge/:instructionId/sms` | `clinical.write` | Sends a private 30-day link to `recipient`, the current client phone in international format. Requires API Twilio settings, a public message origin, and no SMS opt-out. Allows one attempt per saved copy on this channel. |
+| `POST /appointments/:appointmentId/clinical-documents/discharge/:instructionId/sms` | `clinical.write` | Sends a private 30-day link to `recipient`, the current client phone in international format. Requires [Twilio settings](#messaging-provider-settings) available to the API, a public message origin, and no SMS opt-out. Allows one attempt per saved copy on this channel. |
 | `GET /client-discharge/:token` | Public (valid link required) | Shows just that saved copy as HTML. Invalid or expired links return 404; issued links expire after 30 days. |
 
 ## Staff tasks

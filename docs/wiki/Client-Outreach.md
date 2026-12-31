@@ -2,7 +2,11 @@
 
 Use **SMS Inbox** for clinic conversations, **Surveys** for feedback after a visit, and **Marketing** for opt-in campaigns. These are staff workflows, separate from the [client portal](Client-Portal).
 
+The API uses the clinic's [SMTP or Twilio settings](Integrations#configure-email-and-sms-providers) for replies, survey invitations, and campaigns; the reminder worker does not send them. Provider setup does not change the consent rules below.
+
 ## Two-way SMS inbox
+
+Set up the [Twilio inbound webhook](Admin-Deployment#optional-twilio-sms) on the clinic's sender number. The API verifies incoming messages using the active Twilio credentials, whether saved in Integrations or supplied by the environment.
 
 Incoming texts to the clinic's Twilio number appear in threads. The inbox links a thread when the number identifies a unique client; staff can review an unlinked thread, link a client and optionally a pet, assign it to a teammate, and close or reopen it. To start a conversation from a client record, choose **New thread** in the inbox. Use **Manage templates** to save reusable replies; staff can edit a template's text before sending.
 

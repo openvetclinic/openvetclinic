@@ -1,6 +1,15 @@
 # Integrations
 
-Use **Administration → Integrations** to grant external systems limited API access and send them event notifications. The screen and its staff API require [`integrations.manage`](Roles-and-Permissions#integration-management), granted to Admin by default. API keys and webhook subscriptions are independent: an API key is not a webhook signing secret.
+Use **Admin → Integrations** to configure clinic email and SMS, grant external systems limited API access, and send them event notifications. The screen and its staff API require [`integrations.manage`](Roles-and-Permissions#integration-management), granted to Admin by default. API keys and webhook subscriptions are independent: an API key is not a webhook signing secret.
+
+## Configure email and SMS providers
+
+- **Email (SMTP):** Enter a public SMTP host, port, transport security (STARTTLS or implicit TLS), and a sender address authorized by your provider. Enter a username and password if the relay requires authentication; otherwise leave both blank. For private relays or local Mailpit, use the [SMTP environment settings](Admin-Deployment#configure-email-smtp) instead.
+- **SMS (Twilio):** Enter the Account SID, auth token, and Twilio sender number in international format (for example, `+15551234567`). Set up the [inbound webhook and status callbacks](Admin-Deployment#optional-twilio-sms) separately.
+
+Choose **Save SMTP settings** or **Save Twilio settings**. The card shows **Saved** (`saved`), **Environment** (`environment`), or **Not configured** (`unconfigured`). These badges identify the source, not whether delivery works. The password and auth token are encrypted and never shown after saving. Leave the secret field blank to keep the saved SMTP password only if the host, port, transport security, and username have not changed, or to keep the saved Twilio token if the Account SID has not changed. A secret configured in the environment cannot be carried over this way.
+
+Saved settings override the environment for that channel. To reset it, choose **Clear saved SMTP settings** or **Clear saved Twilio settings** and confirm. This deletes the saved configuration; the channel falls back to the server environment if configured. Saving or clearing applies to subsequent deliveries without restarting the reminder worker. See the [deployment runbook](Admin-Deployment#configure-email-smtp) and [API reference](API#messaging-provider-settings).
 
 ## Configure AI SOAP Scribe
 

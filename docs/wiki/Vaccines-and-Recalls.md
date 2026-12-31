@@ -23,7 +23,7 @@ An active rule can schedule follow-up when a linked vaccination is recorded or w
 
 ## Process notices and export postcards
 
-Open **Reminders & Recalls → Due recalls & delivery** to see recall status, stage, and delivery history. Select **Process due recalls** to run a delivery pass now, or run the standalone worker with `npm run reminders:work`. Manual processing uses the API's provider configuration; the worker uses its own environment. On a local demo without providers, email/SMS are simulated.
+Open **Reminders & Recalls → Due recalls & delivery** to see recall status, stage, and delivery history. Select **Process due recalls** to run a delivery pass now, or run the standalone worker with `npm run reminders:work`. Both use [clinic provider settings](Integrations#configure-email-and-sms-providers), falling back to their own process environment for each channel with no saved settings. On a local demo without providers, email/SMS are simulated. The worker isolates provider load failures by channel; manual API processing loads both providers sequentially and can fail to start the pass if either cannot load.
 
 Stages use the clinic-local date. With the default offsets, first notice runs from 28 through 8 days before the due date, second notice from 7 days before through the due date, and overdue from 7 days after the due date. Processing uses the current stage rather than replaying missed stages. Manual recalls use those defaults and enable email and SMS only.
 

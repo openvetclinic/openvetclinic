@@ -282,7 +282,7 @@ Client merges move hold and privacy request references to the surviving client. 
 
 ### Implemented integration relationships
 
-Migration [`048_public_api_webhooks.sql`](../database/048_public_api_webhooks.sql) adds the three `integrations` tables. Composite keys include tenant and location. API keys and subscriptions have no foreign key to one another. Deleting a subscription cascades to its delivery rows; a delivery is unique for its subscription and event ID within the tenant and location.
+Migration [`048_public_api_webhooks.sql`](../database/048_public_api_webhooks.sql) adds three tables for public API keys and webhooks in the `integrations` schema. Composite keys include tenant and location. API keys and subscriptions have no foreign key to one another. Deleting a subscription cascades to its delivery rows; a delivery is unique for its subscription and event ID within the tenant and location.
 
 ```mermaid
 erDiagram
@@ -490,6 +490,12 @@ Scheduling transactions take a shared location row lock; settings edits take a c
 Migration `065_ar_payment_plans_late_fees_and_provider_allowlists.sql` adds the location-scoped eligible staff list per appointment type. Booking and rescheduling apply it when selecting primary and assisting staff; waitlist offers use the same eligibility rules. Online booking additionally applies the separate online primary provider list.
 
 The single-location calendar uses inclusive date ranges of up to 14 days. The UI offers list, provider and room day views and a Monday–Sunday week view. Resizing is form-based; pointer resizing and a multi-location calendar are not implemented.
+
+### Implemented messaging provider settings
+
+Migration [`076_messaging_providers.sql`](../database/076_messaging_providers.sql) adds `integrations.smtp_config` and `integrations.twilio_config`, each keyed by tenant and location and recording the updating staff member and timestamp. The SMTP password and Twilio auth token are encrypted with AES-256-GCM using the shared `MESSAGING_ENCRYPTION_KEY` or `SESSION_SECRET` fallback. The [staff settings API](../docs/wiki/API.md#messaging-provider-settings) requires `integrations.manage`, returns redacted summaries, and audits saves and clears without credentials.
+
+The API resolves settings as needed and the reminder worker resolves them each loop. Saved settings override each process's environment independently for email and SMS; deleting a saved row re-enables its environment fallback without restarting the worker. Worker provider-load errors fail only the affected channel, and scheduled reports can still be processed when SMTP loads successfully. Manual API paths that load both providers do so sequentially and do not provide that isolation.
 
 ### Implemented communications and intake relationships
 
