@@ -4,6 +4,8 @@ Open **Visit notes** on a checked-in appointment. Record **Subjective**, **Objec
 
 The **SOAP note** section is open by default. Use **Consent forms**, **Discharge instructions**, or **Staff tasks** for the other [visit workflows](Clinical-Workflows). Switching sections does not close your open SOAP editor.
 
+To review earlier care before charting this visit, select **Patient chart**. From the [chart summary](Clients-and-Pets#patient-chart-summary), use **Jump to** to find **Safety & active list**, **Weight & vitals**, or **Visits & timeline** without switching chart tabs.
+
 Use **Dental chart** to record findings and procedures by tooth and **Anesthesia** to save the anesthesia record and log timed observations. These tabs save separately from the SOAP note. See [Dental and Anesthesia](Dental-and-Anesthesia).
 
 Below the **SOAP note**, staff with charge write access can use **Production provider** under **Completed work** to attribute charges and **Charge reconciliation** to review and capture missed charges. See [Checkout](Checkout#missed-charge-check).

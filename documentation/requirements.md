@@ -342,7 +342,7 @@ The demo implements UX-8 for SOAP drafts when browser storage is available. Unsy
 
 | ID | Requirement |
 |---|---|
-| UX-14 | The patient chart opens to a summary: problems, active meds, alerts, last visit, due reminders, recent labs and weight trend. Details are one click away (progressive disclosure). |
+| UX-14 | The patient chart opens to a [single-scroll Summary](../docs/wiki/Clients-and-Pets.md#patient-chart-summary) with quick jumps and a five-card Clinical snapshot: latest weight and prior change, safety, active list, preventive care, and last visit. Integrate Safety & active list, Weight & vitals, Visits & timeline, Labs & diagnostics, Vaccines & recalls, Due reminders, and Demographics & insurance. Preserve standalone tabs, including Timeline (`Alt+T`) and Weight history (`Alt+W`), and a limited [read-only offline snapshot](../docs/wiki/Offline-Check-In.md#read-the-last-loaded-view) of previously loaded charts. |
 | UX-15 | Show analyte values and reference ranges; distinguish Low, High, Critical low, Critical high, and Abnormal with icons and text, not colour alone. Show inline SVG trends for repeated numeric results of the same analyte code and unit, with a readable list of individual observations. |
 | UX-16 | Use one date/time format throughout (e.g. 22 Dec 2026 14:30) and show relative times where it helps ("3 h ago"). Avoid ambiguous formats like 03/04. |
 | UX-17 | Status colours are consistent app-wide and always paired with an icon or label: red = critical/overdue, amber = attention, green = done. They meet WCAG AA contrast. |
