@@ -1,5 +1,5 @@
-import { useContext, useEffect, useRef, useState } from 'react';
-import type { FormEvent, PointerEvent as ReactPointerEvent } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react';
 import { isReversibleAppointmentMove } from '../shared/appointment-undo.js';
 import { api, ApiError, can, errorText, formatDateTime, formatDay, formatRelativeTime, formatTime, labels, money, seriesApi } from './api.js';
 import type { Appointment, AppointmentResourceInput, AppointmentTypeOption, AuthUser, BoardArea, BookingInput, Client, Clinic, ClinicSettingsResponse, OnSiteBoard, Patient, ProcedureInput, RescheduleInput, RosterResponse, SeriesFrequency, StaffShift, Status } from './api.js';
@@ -7,7 +7,7 @@ import { AttendanceWorkspace } from './attendance.js';
 import { boardLanes, canDragStatus, dropTargetForLane, flow, invalidDropReason, laneForStatus, moveOptionLabel } from './board-dnd.js';
 import { useBookingPreflight } from './booking-preflight.js';
 import { categoryName } from './clinic-settings.js';
-import { IntakeAction, OwnerUpdateAction } from './communications.js';
+import { IntakeAction, IntakeDialog, OwnerUpdateAction } from './communications.js';
 import { OfflineWorkspace } from './offline.js';
 import { ReminderHistory } from './reminders.js';
 import { EmergencyTriage, TriageBoardSummary, Waitlist } from './schedule-operations.js';
@@ -244,42 +244,155 @@ function ResourceBadges({ appointment, roomOnly = false }: { appointment: Appoin
   </div>;
 }
 
+type QueueMenuState = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  onMessages?: () => void;
+};
+
+function QueueMenuGroup({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
+  return <div className="queue-menu-group" role="group" aria-labelledby={id}>
+    <div className="queue-menu-label" id={id}>{title}</div>
+    {children}
+  </div>;
+}
+
+function queueMenuItems(menu: HTMLDivElement) {
+  return Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)'));
+}
+
+function OverviewActionsMenu({ patient, open, setOpen, children }: QueueMenuState & { patient: string; children: ReactNode }) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const initialFocus = useRef<'first' | 'last'>('first');
+  const openChange = useRef(setOpen);
+  useLayoutEffect(() => { openChange.current = setOpen; }, [setOpen]);
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const menu = panel.current;
+    if (!open || !button || !menu) return;
+    const anchor = button.getBoundingClientRect();
+    const viewport = document.documentElement;
+    const gap = 6;
+    const edge = 8;
+    const below = viewport.clientHeight - anchor.bottom - gap - edge;
+    const above = anchor.top - gap - edge;
+    const flip = menu.offsetHeight > below && above > below;
+    menu.style.maxHeight = Math.max(0, flip ? above : below) + 'px';
+    menu.style.left = Math.max(edge, Math.min(anchor.right, viewport.clientWidth - edge) - menu.offsetWidth) + 'px';
+    menu.style.top = (flip ? anchor.top - gap - menu.offsetHeight : anchor.bottom + gap) + 'px';
+    const items = queueMenuItems(menu);
+    (items.at(initialFocus.current === 'first' ? 0 : -1) ?? menu).focus();
+
+    function dismissOutside(event: Event) {
+      if (event.target instanceof Node && !button?.contains(event.target) && !menu?.contains(event.target)) {
+        openChange.current(false);
+      }
+    }
+    function dismissOnMove(event: Event) {
+      if (event.target instanceof Node && menu?.contains(event.target)) return;
+      if (menu?.contains(document.activeElement)) button?.focus({ preventScroll: true });
+      openChange.current(false);
+    }
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('click', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    window.addEventListener('scroll', dismissOnMove, true);
+    window.addEventListener('resize', dismissOnMove);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('click', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+      window.removeEventListener('scroll', dismissOnMove, true);
+      window.removeEventListener('resize', dismissOnMove);
+    };
+  }, [open]);
+
+  function close() {
+    trigger.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }
+
+  function handleKeys(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape' || event.key === 'Tab') {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); }
+      close();
+      return;
+    }
+    const items = queueMenuItems(event.currentTarget);
+    if (!items.length) return;
+    const current = items.indexOf(document.activeElement as HTMLElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : event.key === 'ArrowDown' ? (current + 1) % items.length
+      : event.key === 'ArrowUp' ? (current <= 0 ? items.length - 1 : current - 1) : -1;
+    if (next >= 0) { event.preventDefault(); items[next].focus(); }
+    if (event.key === ' ' && event.target instanceof HTMLAnchorElement) {
+      event.preventDefault();
+      event.target.click();
+    }
+  }
+
+  return <>
+    <button ref={trigger} id={id + '-trigger'} className="btn compact queue-menu-trigger" type="button" aria-haspopup="menu"
+      aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => {
+        initialFocus.current = 'first';
+        setOpen(!open);
+      }} onKeyDown={event => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        if (open && panel.current) queueMenuItems(panel.current).at(event.key === 'ArrowUp' ? -1 : 0)?.focus();
+        else {
+          initialFocus.current = event.key === 'ArrowUp' ? 'last' : 'first';
+          setOpen(true);
+        }
+      }}>Actions<span className="sr-only"> for {patient}</span></button>
+    {open && <div ref={panel} className="queue-menu" id={id} role="menu" aria-labelledby={id + '-trigger'} tabIndex={-1}
+      onKeyDown={handleKeys} onClick={event => {
+        if (event.target instanceof Element && event.target.closest('[role="menuitem"]')) close();
+      }}>{children}</div>}
+  </>;
+}
+
 export function AppointmentTable({ rows, clinic, user, onChange, onRescheduled, settings, settingsError, overview, hideFinancialFigures }: {
   rows: Appointment[]; clinic: Clinic; user?: AuthUser; onChange: () => void; onRescheduled?: (date: string) => void;
   settings?: ClinicSettingsResponse; settingsError?: string; overview?: boolean; hideFinancialFigures?: boolean;
 }) {
   const offline = useContext(OfflineWorkspace)?.offline;
   const [reminder, setReminder] = useState<Appointment>();
+  const [openMenu, setOpenMenu] = useState<string>();
   if (!rows.length) return <Empty>No appointments for this day.</Empty>;
   return <><div className="table-scroll" role={overview ? 'region' : undefined}
     aria-label={overview ? 'Appointment queue table' : undefined} tabIndex={overview ? 0 : undefined}><table>
     <thead><tr><th scope="col">Time</th><th scope="col">Patient / client</th><th scope="col">{overview ? 'Visit / provider' : 'Visit type / staff'}</th>
       <th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
     <tbody>{rows.map(a => {
-      const messages = !offline && can(user, 'appointments.read') && <button className="btn compact link-btn" onClick={() => setReminder(a)}>
+      const onMessages = !offline && can(user, 'appointments.read') ? () => setReminder(a) : undefined;
+      const messages = onMessages && <button className="btn compact link-btn" onClick={onMessages}>
         Messages<span className="sr-only"> for {a.patient}</span>
       </button>;
       const actions = <AppointmentActions appointment={a} clinic={clinic} user={user} onChange={onChange} onRescheduled={onRescheduled}
-        settings={settings} settingsError={settingsError} />;
+        settings={settings} settingsError={settingsError} queueMenu={overview ? {
+          open: openMenu === a.id, setOpen: open => setOpenMenu(current => open ? a.id : current === a.id ? undefined : current),
+          onMessages,
+        } : undefined} />;
       const details = <><ResourceBadges appointment={a} />
         <AppointmentDetails appointment={a} clinic={clinic} hideFinancialFigures={overview || hideFinancialFigures} /></>;
       return <tr key={a.id} className={a.needs_scheduling_review ? 'row-flagged' : ''}>
         <td className="time"><time dateTime={a.starts_at}>{formatTime(a.starts_at, clinic)}</time></td>
         <td><div className="table-patient"><PetIcon species={a.species} /><div>
           {overview && can(user, 'clinical.read') ? <a href={'#chart/' + a.patient_id}>{a.patient}</a> : <strong>{a.patient}</strong>}
-          <small>{a.client}{overview && (a.patients?.length ?? 0) > 1 && ' · Multi-pet'}</small>
+          <small>{a.client}</small>
           {a.alerts && <small className="patient-alert">Alert: {a.alerts}</small>}</div></div></td>
         <td>
           <strong className="type-title">{!overview && <i className="type-dot" style={{ background: a.type_color || 'var(--green)' }} />}{a.type}</strong>
           <small>{a.provider}{a.technician ? ` + ${a.technician} (Tech)` : ''}</small>
           {a.needs_scheduling_review && <small className="review-flag">Needs review: {a.scheduling_review_note || 'Availability changed'}</small>}
-          {!overview && details}
+          {overview ? <div className="queue-visit-details">{details}</div> : details}
         </td>
         <td><AppointmentStatus appointment={a} />{!overview && messages}</td>
-        <td>{overview ? <details className="console-row-actions">
-          <summary className="btn compact">Actions<span className="sr-only"> for {a.patient}</span></summary>
-          <div className="console-row-tools">{details}{messages}{actions}</div>
-        </details> : actions}</td>
+        <td>{actions}</td>
       </tr>;
     })}</tbody>
   </table></div>{!offline && reminder && <ReminderHistory id={reminder.id} patient={reminder.patient}
@@ -897,10 +1010,10 @@ function AppointmentStatus({ appointment }: { appointment: Appointment }) {
   return <Badge status={appointment.status} />;
 }
 
-function AppointmentActions({ appointment: a, clinic, user, onChange, onRescheduled, onConflict, onMoved, settings, settingsError, disabled = false, primaryAction = false }: {
+function AppointmentActions({ appointment: a, clinic, user, onChange, onRescheduled, onConflict, onMoved, settings, settingsError, disabled = false, primaryAction = false, queueMenu }: {
   appointment: Appointment; clinic: Clinic; user?: AuthUser; onChange: () => void; onRescheduled?: (date: string) => void;
   onConflict?: (message: string) => void; onMoved?: (appointment: Appointment, status: Status) => void; disabled?: boolean; primaryAction?: boolean;
-  settings?: ClinicSettingsResponse; settingsError?: string;
+  settings?: ClinicSettingsResponse; settingsError?: string; queueMenu?: QueueMenuState;
 }) {
   const workspace = useContext(OfflineWorkspace);
   const [error, setError] = useState('');
@@ -909,6 +1022,7 @@ function AppointmentActions({ appointment: a, clinic, user, onChange, onReschedu
   const [cancelSeries, setCancelSeries] = useState(false);
   const [seriesNotice, setSeriesNotice] = useState('');
   const [early, setEarly] = useState(false);
+  const [intake, setIntake] = useState(false);
   const [reschedule, setReschedule] = useState<Appointment>();
   const preflight = useStaffBookingPreflight(Boolean(reschedule) && !disabled, reschedule?.patient_id ?? '', settings, reschedule);
   const offerUndo = useOfferUndo();
@@ -1008,7 +1122,10 @@ function AppointmentActions({ appointment: a, clinic, user, onChange, onReschedu
     if (!busy) { close(); setError(''); }
   }
   const phase = workspace?.state(a)?.phase;
-  const chartLink = user && canVisit && a.patient_id
+  const limited = workspace?.offline || phase === 'queued';
+  const canCheckInOffline = !phase && available.some(([status]) => status === 'checked_in');
+  const canChart = user && canVisit && a.patient_id;
+  const chartLink = canChart
     && <a className="btn compact" href={'#chart/' + a.patient_id}>Patient summary<span className="sr-only"> for {a.patient}</span></a>;
   const earlyDialog = early && <Dialog title={'Check in ' + a.patient + ' early?'}
     hint={'This appointment is scheduled for ' + formatDay(a.local_date) + '. Confirm only if the patient is here now.'}
@@ -1016,9 +1133,9 @@ function AppointmentActions({ appointment: a, clinic, user, onChange, onReschedu
     <Alert error={error} /><div className="dialog-actions"><button className="btn" disabled={busy} onClick={() => closeDialog(() => setEarly(false))}>Keep scheduled</button>
       <button className="btn primary" disabled={busy} onClick={() => update('checked_in', undefined, true)}>Confirm early check-in</button></div>
   </Dialog>;
-  if (workspace?.offline || phase === 'queued') return <>
+  if (limited && !queueMenu) return <>
     <div className="actions appointment-actions">{chartLink}
-      {!phase && available.some(([status]) => status === 'checked_in') &&
+      {canCheckInOffline &&
         <button className="btn compact soft" disabled={isDisabled} onClick={() => void update('checked_in')}>Check in</button>}
     </div>
     {!early && <Alert error={error} />}
@@ -1035,30 +1152,66 @@ function AppointmentActions({ appointment: a, clinic, user, onChange, onReschedu
   const canCancelSeries = canStatus && !!a.series_id && (a.status === 'booked' || a.status === 'confirmed');
   const canSendIntake = !primaryAction && canBook && !['cancelled', 'no_show'].includes(a.status);
   const canSendUpdate = primaryAction && canStatus;
+  const canCheckout = canBilling && (a.status === 'ready_for_checkout' || a.status === 'checked_out');
+  const checkoutLabel = a.status === 'checked_out' ? 'Receipt' : 'Checkout';
+  const canReschedule = !primaryAction && canBook && (a.status === 'booked' || a.status === 'confirmed');
+  const canDismissReview = !primaryAction && canBook && a.needs_scheduling_review;
+  const openReschedule = () => { setError(''); setReschedule(a); };
+  const openCancelSeries = () => { setError(''); setSeriesNotice(''); setCancelSeries(true); };
 
   const hasAnyAction = chartLink || (a.has_visit && (canVisit || canVisitTasks)) || canEstimate
-    || ((a.status === 'ready_for_checkout' || a.status === 'checked_out') && canBilling)
-    || (!primaryAction && canBook && (a.status === 'booked' || a.status === 'confirmed'))
-    || (!primaryAction && canBook && a.needs_scheduling_review)
+    || canCheckout || canReschedule || canDismissReview
     || canCancelSeries || canSendIntake || canSendUpdate
     || available.length > 0;
+  const menuLink = (label: string, href: string) =>
+    <a className="queue-menu-item" role="menuitem" tabIndex={-1} href={href}>{label}</a>;
+  const menuButton = (label: string, onClick: () => void, destructive = false, disabled = isDisabled) =>
+    <button className={'queue-menu-item' + (destructive ? ' is-danger' : '')} role="menuitem" type="button" tabIndex={-1}
+      key={label} disabled={disabled} onClick={onClick}>{label}</button>;
+  const queueContent = queueMenu && (() => {
+    const visit = <>
+      {!limited && a.has_visit && canVisit && menuLink('Visit notes', '#visit/' + a.id)}
+      {canChart && menuLink('Patient summary', '#chart/' + a.patient_id)}
+      {!limited && a.has_visit && canVisitTasks && menuLink('Staff tasks', '#tasks/' + a.id)}
+      {!limited && canEstimate && menuLink('Estimate', '#estimate/' + a.id)}
+      {!limited && canCheckout && menuLink(checkoutLabel, '#checkout/' + a.id)}
+    </>;
+    const communication = <>
+      {queueMenu.onMessages && menuButton('Messages', queueMenu.onMessages, false, false)}
+      {!limited && canSendIntake && menuButton('Send intake form', () => setIntake(true))}
+      {!limited && canReschedule && menuButton('Reschedule', openReschedule)}
+      {!limited && canDismissReview && menuButton('Dismiss review', () => void resolveReview())}
+      {!limited && canCancelSeries && menuButton('Cancel remaining series', openCancelSeries, true)}
+    </>;
+    const transitions = limited ? available.filter(([status]) => canCheckInOffline && status === 'checked_in') : available;
+    const isDestructive = (status: Status) => status === 'cancelled' || status === 'no_show';
+    const ordered = [...transitions.filter(([status]) => !isDestructive(status)), ...transitions.filter(([status]) => isDestructive(status))];
+    const hasVisit = canChart || (!limited && ((a.has_visit && (canVisit || canVisitTasks)) || canEstimate || canCheckout));
+    const hasCommunication = queueMenu.onMessages || (!limited && (canSendIntake || canReschedule || canDismissReview || canCancelSeries));
+    if (!hasVisit && !hasCommunication && !ordered.length) return <small>—</small>;
+    return <OverviewActionsMenu patient={a.patient} {...queueMenu}>
+      {hasVisit && <QueueMenuGroup title="Visit">{visit}</QueueMenuGroup>}
+      {hasCommunication && <QueueMenuGroup title="Communication & scheduling">{communication}</QueueMenuGroup>}
+      {!!ordered.length && <QueueMenuGroup title="Update status">
+        {ordered.map(([status, label]) => menuButton(label, () => void update(status), isDestructive(status)))}
+      </QueueMenuGroup>}
+    </OverviewActionsMenu>;
+  })();
   return <>
-    <div className="actions appointment-actions">
+    {queueMenu ? queueContent : <div className="actions appointment-actions">
       {a.has_visit && canVisit && <a className="btn compact" href={'#visit/' + a.id}>Visit notes<span className="sr-only"> for {a.patient}</span></a>}
       {chartLink}
       {a.has_visit && canVisitTasks && <a className="btn compact" href={'#tasks/' + a.id}>Staff tasks<span className="sr-only"> for {a.patient}</span></a>}
       {canEstimate && <a className="btn compact" href={'#estimate/' + a.id}>Estimate<span className="sr-only"> for {a.patient}</span></a>}
       {canSendIntake && <IntakeAction appointmentId={a.id} patient={a.patient} clinic={clinic} />}
       {canSendUpdate && <OwnerUpdateAction path={'appointments/' + a.id} patient={a.patient} clinic={clinic} disabled={isDisabled} />}
-      {(a.status === 'ready_for_checkout' || a.status === 'checked_out') && canBilling &&
-        <a className="btn compact soft" href={'#checkout/' + a.id}>{a.status === 'checked_out' ? 'Receipt' : 'Checkout'}<span className="sr-only"> for {a.patient}</span></a>}
-      {!primaryAction && canBook && (a.status === 'booked' || a.status === 'confirmed') &&
-        <button className="btn compact" onClick={() => { setError(''); setReschedule(a); }}>Reschedule<span className="sr-only"> {a.patient}</span></button>}
-      {!primaryAction && canBook && a.needs_scheduling_review &&
+      {canCheckout &&
+        <a className="btn compact soft" href={'#checkout/' + a.id}>{checkoutLabel}<span className="sr-only"> for {a.patient}</span></a>}
+      {canReschedule &&
+        <button className="btn compact" onClick={openReschedule}>Reschedule<span className="sr-only"> {a.patient}</span></button>}
+      {canDismissReview &&
         <button className="btn compact soft" disabled={busy} onClick={() => void resolveReview()}>Dismiss review</button>}
-      {canCancelSeries && <button className="btn compact" disabled={isDisabled} onClick={() => {
-        setError(''); setSeriesNotice(''); setCancelSeries(true);
-      }}>Cancel remaining series<span className="sr-only"> for {a.patient}</span></button>}
+      {canCancelSeries && <button className="btn compact" disabled={isDisabled} onClick={openCancelSeries}>Cancel remaining series<span className="sr-only"> for {a.patient}</span></button>}
       {available.length > 0 && (primaryAction
         ? <>
           <button className="btn compact soft" disabled={isDisabled} onClick={() => update(available[0][0])}>{available[0][1]}</button>
@@ -1072,7 +1225,8 @@ function AppointmentActions({ appointment: a, clinic, user, onChange, onReschedu
           onChange={e => { if (e.target.value) void update(e.target.value as Status); }}>
           <option value="">Change status</option>{available.map(([status, label]) => <option key={status} value={status}>{label}</option>)}</select>)}
       {!hasAnyAction && <small>—</small>}
-    </div>
+    </div>}
+    {intake && <IntakeDialog appointmentId={a.id} patient={a.patient} clinic={clinic} onClose={() => setIntake(false)} />}
     {!cancel && !early && !reschedule && !cancelSeries && <Alert error={error} />}
     {seriesNotice && <small role="status">{seriesNotice}</small>}
     {cancelSeries && <Dialog title="Cancel remaining series?" hint="Only future booked or confirmed visits in this series will be cancelled."

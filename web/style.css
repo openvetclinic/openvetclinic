@@ -338,12 +338,32 @@ button, select { cursor: pointer; }
 .console-queue .table-patient a, .console-tasks a { color: var(--console-link); text-decoration: none; }
 .console-queue .table-patient a:hover, .console-tasks a:hover { text-decoration: underline; }
 .console-queue .badge { border-radius: 4px; padding: 4px 6px; white-space: normal; }
-.console-row-actions summary { cursor: pointer; list-style: none; }
-.console-row-actions summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg); }
-.console-row-actions[open] summary::after { transform: translateY(1px) rotate(225deg); }
-.console-row-tools { display: grid; justify-items: start; gap: 5px; margin-top: 8px; }
-.console-row-tools .appointment-actions { min-width: 0; }
-.console-row-tools .appointment-resources:empty { display: none; }
+.queue-visit-details { display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; }
+.queue-visit-details:has(> :not(.appointment-resources:empty)) { margin-top: 4px; }
+.queue-visit-details .appointment-resources { margin: 0; }
+.console-queue .queue-visit-details small { margin: 0; }
+.queue-menu-trigger::after {
+  content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1px 1px 0; transform: translateY(-2px) rotate(45deg);
+}
+.queue-menu-trigger[aria-expanded="true"]::after { transform: translateY(1px) rotate(225deg); }
+.queue-menu {
+  position: fixed; z-index: 24; top: 0; left: 0; width: min(246px, calc(100vw - 16px)); overflow: auto;
+  overscroll-behavior: contain; padding: 4px; border: 1px solid var(--console-line); border-radius: 6px;
+  background: var(--console-surface); box-shadow: 0 8px 24px #14233933;
+}
+.queue-menu-group { padding: 3px 0; }
+.queue-menu-group + .queue-menu-group { border-top: 1px solid var(--console-line); }
+.queue-menu-label {
+  padding: 4px 8px; color: var(--console-muted); font-size: 10px; font-weight: 750; letter-spacing: .075em; text-transform: uppercase;
+}
+.queue-menu-item {
+  display: block; width: 100%; text-align: left; border: 0; border-radius: 3px; padding: 7px 8px;
+  background: transparent; color: var(--console-ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.queue-menu-item:not(:disabled):is(:hover, :focus-visible) { background: var(--console-subtle); }
+.queue-menu-item:focus-visible { outline-offset: -2px; }
+.queue-menu-item:disabled { opacity: .55; cursor: not-allowed; }
+.queue-menu-item.is-danger { color: var(--console-overdue); }
 .console-queue td time, .console-queue-footer b, .console-count, .console-census dd, .console-due time {
   font-family: var(--console-mono); font-variant-numeric: tabular-nums;
 }

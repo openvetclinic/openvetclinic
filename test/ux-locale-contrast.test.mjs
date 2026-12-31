@@ -9,7 +9,7 @@ import pg from 'pg';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { withBrowser } from '../scripts/benchmark-browser.mjs';
+import { waitFor, withBrowser } from '../scripts/benchmark-browser.mjs';
 import { contrastRatio, THEME_PRESETS, validateBrandingContrast } from '../dist/shared/branding.js';
 import { formatWeight, kgToLb, lbToKg, parseWeightInUnit } from '../dist/shared/weight.js';
 
@@ -32,6 +32,7 @@ test('staff and portal appointment badges and keyboard controls meet contrast th
     const resolved = /^var\((--[\w-]+)\)$/.exec(value);
     const hex = resolved ? vars[resolved[1]] : value;
     if (hex === 'white') return '#ffffff';
+    if (/^#[0-9a-f]{3}$/i.test(hex)) return hex.replace(/([0-9a-f])/gi, '$1$1');
     assert.match(hex, /^#[0-9a-f]{6}$/i);
     return hex;
   };
@@ -59,6 +60,17 @@ test('staff and portal appointment badges and keyboard controls meet contrast th
   const focus = styles(':focus-visible').outline.split(' ').at(-1);
   minimum(color(focus, tokens), '#ffffff', 3, 'light focus ring');
   minimum(color(focus, darkTokens), darkTokens['--surface'], 3, 'dark focus ring');
+  const menuTokens = { ...tokens, ...styles('.console-shell, .staff-login') };
+  const darkMenuTokens = { ...menuTokens, ...styles(dark + ' :is(.console-shell, .staff-login)') };
+  for (const [theme, vars] of [['light', menuTokens], ['dark', darkMenuTokens]]) {
+    const menu = color(styles('.queue-menu').background, vars);
+    const hover = color(styles('.queue-menu-item:not(:disabled):is(:hover, :focus-visible)').background, vars);
+    minimum(color(styles('.queue-menu-label').color, vars), menu, 4.5, theme + ' queue menu heading');
+    for (const selector of ['.queue-menu-item', '.queue-menu-item.is-danger']) {
+      minimum(color(styles(selector).color, vars), menu, 4.5, theme + ' ' + selector);
+      minimum(color(styles(selector).color, vars), hover, 4.5, theme + ' hovered ' + selector);
+    }
+  }
 });
 
 test('status badges have non-color cues and shared dialogs have unique accessible names', async t => {
@@ -103,10 +115,8 @@ test('Overview queues show clinic-local appointment status, empty and unavailabl
   assert.match(markup, />14:00<\/time>/);
   assert.match(markup, /href="#chart\/patient-1">Maple<\/a>/);
   assert.match(markup, /Checked in/);
-  assert.match(markup, /Actions<span class="sr-only"> for Maple/);
-  assert.match(markup, /Messages<span class="sr-only"> for Maple/);
-  assert.match(markup, /href="#visit\/appointment-1"/);
-  assert.match(markup, /aria-label="Change status for Maple"/);
+  assert.match(markup, /aria-haspopup="menu" aria-expanded="false">Actions<span class="sr-only"> for Maple/);
+  assert.doesNotMatch(markup, /role="menu"|Messages|href="#visit\/appointment-1"|Change status/);
   assert.match(markup, /Loading clinic census/);
   assert.match(markup, /Loading staff tasks/);
   assert.doesNotMatch(markup, /Deposit|Revenue|30\.00/);
@@ -317,6 +327,7 @@ test('clinic branding, location preferences and reversible board moves via HTTP'
     assert.match(logs, /Nest application successfully started/);
 
     const base = 'http://127.0.0.1:' + port + '/api/v1/';
+    await waitFor(() => fetch(base + 'clinic', { method: 'HEAD' }).then(() => true, () => false), 'local clinic API');
     async function call(path, status = 200, method = 'GET', body, cookie) {
       const response = await fetch(base + path, { method,
         headers: { ...(cookie ? { cookie } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) },
@@ -338,6 +349,19 @@ test('clinic branding, location preferences and reversible board moves via HTTP'
         const shellColors = () => ['.sidebar', '.shell'].map(selector => getComputedStyle(document.querySelector(selector)).backgroundColor);
         const palette = await browser.evaluate(shellColors);
         assert.deepEqual(palette, ['rgb(20, 35, 57)', 'rgb(238, 242, 246)']);
+        const trigger = '.console-queue tbody tr:first-child [aria-haspopup=menu]';
+        const rowHeight = () => document.querySelector('.console-queue tbody tr').getBoundingClientRect().height;
+        const originalHeight = await browser.evaluate(rowHeight);
+        await browser.click(trigger);
+        await browser.wait('floating actions menu', () => !!document.querySelector('[role=menu] [role=menuitem]'));
+        assert.equal(await browser.evaluate(rowHeight), originalHeight);
+        assert.equal(await browser.evaluate(() => getComputedStyle(document.querySelector('.queue-menu')).position), 'fixed');
+        await browser.click('.queue-menu-item', 'Messages');
+        await browser.wait('messages dialog after menu closes', () => !!document.querySelector('dialog[open]') && !document.querySelector('.queue-menu'));
+        await browser.click('dialog [aria-label="Close dialog"]');
+        await browser.click(trigger);
+        await browser.click('.console-queue th:first-child');
+        await browser.wait('actions close on outside click', () => !document.querySelector('.queue-menu'));
         await browser.click('.sidebar a[href="#schedule"]');
         await browser.wait('schedule workspace', () => location.hash === '#schedule' && document.querySelector('.workspace main .table-patient') !== null);
         assert.deepEqual(await browser.evaluate(shellColors), palette);

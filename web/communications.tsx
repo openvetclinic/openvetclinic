@@ -155,7 +155,7 @@ export function IntakeAction({ appointmentId, patient, clinic }: { appointmentId
     {open && <IntakeDialog appointmentId={appointmentId} patient={patient} clinic={clinic} onClose={() => setOpen(false)} />}</>;
 }
 
-function IntakeDialog({ appointmentId, patient, clinic, onClose }: {
+export function IntakeDialog({ appointmentId, patient, clinic, onClose }: {
   appointmentId: string; patient: string; clinic: Clinic; onClose: () => void;
 }) {
   const { data, error, refresh } = useData<IntakeForm[]>('intake-forms?appointmentId=' + appointmentId);
