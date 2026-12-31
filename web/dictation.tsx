@@ -27,6 +27,7 @@ interface SpeechRecognitionLike {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
+  onaudiostart: (() => void) | null;
   onresult: ((event: SpeechRecognitionEventLike) => void) | null;
   onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
   onend: (() => void) | null;
@@ -80,7 +81,9 @@ export function useDictation(onFinalTranscript: (text: string) => void, lang?: s
   const callbackRef = useRef(onFinalTranscript);
   callbackRef.current = onFinalTranscript;
 
-  const [listening, setListening] = useState(false);
+  const [phase, setPhase] = useState<'idle' | 'starting' | 'listening'>('idle');
+  const active = phase !== 'idle';
+  const listening = phase === 'listening';
   const [interim, setInterim] = useState('');
   const [error, setError] = useState('');
   const supported = Boolean(getSpeechRecognitionCtor());
@@ -91,7 +94,7 @@ export function useDictation(onFinalTranscript: (text: string) => void, lang?: s
     if (active) {
       try { active.stop(); } catch { /* ignore stop race */ }
     }
-    setListening(false);
+    setPhase('idle');
     setInterim('');
   }, []);
 
@@ -108,6 +111,9 @@ export function useDictation(onFinalTranscript: (text: string) => void, lang?: s
       recognition.continuous = true;
       recognition.interimResults = true;
       recognition.lang = lang || (typeof navigator !== 'undefined' ? navigator.language : 'en-US') || 'en-US';
+      recognition.onaudiostart = () => {
+        if (recognitionRef.current === recognition) setPhase('listening');
+      };
       recognition.onresult = event => {
         let finalChunk = '';
         let interimChunk = '';
@@ -126,23 +132,23 @@ export function useDictation(onFinalTranscript: (text: string) => void, lang?: s
         if (message) setError(message);
         if (event.error !== 'no-speech') {
           recognitionRef.current = null;
-          setListening(false);
+          setPhase('idle');
           setInterim('');
         }
       };
       recognition.onend = () => {
         if (recognitionRef.current === recognition) {
           recognitionRef.current = null;
-          setListening(false);
+          setPhase('idle');
           setInterim('');
         }
       };
       recognitionRef.current = recognition;
-      setListening(true);
+      setPhase('starting');
       recognition.start();
     } catch {
       recognitionRef.current = null;
-      setListening(false);
+      setPhase('idle');
       setError('Could not start browser dictation. Check microphone permissions or type manually.');
     }
   }, [lang]);
@@ -156,11 +162,11 @@ export function useDictation(onFinalTranscript: (text: string) => void, lang?: s
   }, []);
 
   const toggle = useCallback(() => {
-    if (listening) stop();
+    if (active) stop();
     else start();
-  }, [listening, start, stop]);
+  }, [active, start, stop]);
 
-  return { supported, listening, interim, error, start, stop, toggle, clearError: () => setError('') };
+  return { supported, active, listening, interim, error, start, stop, toggle, clearError: () => setError('') };
 }
 
 export function DictateButton({
@@ -178,7 +184,7 @@ export function DictateButton({
 }) {
   const dictation = useDictation(onTranscript, lang);
   useEffect(() => {
-    if (disabled && dictation.listening) dictation.stop();
+    if (disabled && dictation.active) dictation.stop();
   }, [disabled, dictation]);
 
   return <span className="dictate-inline">
@@ -186,20 +192,22 @@ export function DictateButton({
       type="button"
       className={'btn compact dictate-btn' + (dictation.listening ? ' dictating' : '')}
       disabled={disabled}
-      aria-pressed={dictation.listening}
-      aria-label={ariaLabel ?? (dictation.listening ? `Stop ${label.toLowerCase()}` : label)}
+      aria-pressed={dictation.active}
+      aria-label={ariaLabel ?? (dictation.active ? `Stop ${label.toLowerCase()}` : label)}
       title={dictation.supported
-        ? (dictation.listening
+        ? (dictation.active
           ? 'Stop browser dictation'
           : 'Dictate using browser speech recognition (may transmit audio to your browser vendor)')
         : 'Browser speech dictation is unavailable in this browser'}
       onClick={dictation.toggle}
     >
       <Icon name="mic" size={14} />
-      {dictation.listening ? 'Stop' : label}
+      {dictation.active ? 'Stop' : label}
     </button>
-    {dictation.listening && dictation.interim && (
-      <span className="dictate-interim" role="status" aria-live="polite">{dictation.interim}</span>
+    {dictation.active && (
+      <span className="dictate-interim" role="status" aria-live="polite">
+        {dictation.listening ? dictation.interim || 'Listening…' : 'Starting microphone…'}
+      </span>
     )}
     {dictation.error && (
       <span className="dictate-error" role="alert">{dictation.error}</span>
@@ -279,7 +287,7 @@ export function GlobalDictationControl({ lang }: { lang?: string }) {
 
   function toggleGlobal() {
     setStatusMessage('');
-    if (dictation.listening) {
+    if (dictation.active) {
       dictation.stop();
       return;
     }
@@ -297,7 +305,7 @@ export function GlobalDictationControl({ lang }: { lang?: string }) {
     <button
       type="button"
       className={'btn compact dictate-btn' + (dictation.listening ? ' dictating' : '')}
-      aria-pressed={dictation.listening}
+      aria-pressed={dictation.active}
       title={dictation.supported
         ? 'Dictate into the active text field (uses browser speech recognition, which may process audio remotely)'
         : 'Browser speech dictation is unavailable in this browser'}
@@ -305,7 +313,7 @@ export function GlobalDictationControl({ lang }: { lang?: string }) {
       onClick={toggleGlobal}
     >
       <Icon name="mic" size={14} />
-      {dictation.listening ? 'Listening…' : 'Dictate'}
+      {dictation.listening ? 'Listening…' : dictation.active ? 'Starting microphone…' : 'Dictate'}
     </button>
     {(statusMessage || dictation.error) && (
       <span className="dictate-error" role="status">{statusMessage || dictation.error}</span>
