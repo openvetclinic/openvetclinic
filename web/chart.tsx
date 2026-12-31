@@ -179,7 +179,7 @@ export function ChartScreen({ id, clinic, user, initialSection }: { id: string; 
           if (key === 'timeline') drill(); else setSection(key);
         }}>{sections[key]}</button>)}</nav>
       {section === 'summary' && <SummaryPage data={chart} clinic={clinic} timeline={timelinePanel} setSection={readSection}
-        setTimelineFilter={setFilter} addEntry={canWrite ? setEditor : undefined} />}
+        drill={drill} setTimelineFilter={setFilter} addEntry={canWrite ? setEditor : undefined} />}
       {section === 'timeline' && timelinePanel}
       {section === 'weights' && <section className="panel chart-card"><h2>Weight history</h2><WeightHistory weights={chart.weights} clinic={clinic} detail /></section>}
       {section === 'labs' && <PatientLabs id={id} patient={chart.patient.name} clinic={clinic} user={user}
@@ -235,9 +235,9 @@ function SummarySection({ name, action, children }: { name: SummarySectionKey; a
   </section>;
 }
 
-function SummaryPage({ data, clinic, timeline, setSection, setTimelineFilter, addEntry }: {
+function SummaryPage({ data, clinic, timeline, setSection, drill, setTimelineFilter, addEntry }: {
   data: Chart | Summary; clinic: Clinic; timeline?: ReactNode; setSection?: (section: ChartSection) => void;
-  setTimelineFilter?: (kind: TimelineKind) => void; addEntry?: (kind: EntryKind) => void;
+  drill?: (kind: TimelineKind) => void; setTimelineFilter?: (kind: TimelineKind) => void; addEntry?: (kind: EntryKind) => void;
 }) {
   const chart = 'vaccinations' in data ? data : undefined;
   const lastVisit = data.visits[0];
@@ -296,7 +296,10 @@ function SummaryPage({ data, clinic, timeline, setSection, setTimelineFilter, ad
       </div>
       {timeline}
     </SummarySection>
-    <SummarySection name="labs" action={setSection && <button className="btn compact" type="button" onClick={() => setSection('labs')}>View lab results</button>}>
+    <SummarySection name="labs" action={setSection && <button className="btn compact" type="button" onClick={() => {
+      if (drill && !labOrders.length && labEntries.length) drill('lab');
+      else setSection('labs');
+    }}>View lab results</button>}>
       <div className="chart-summary-grid">
         <div className="chart-summary-tile"><h3>Recent lab orders</h3>{labOrders.length
           ? <RecentLabOrders orders={labOrders} clinic={clinic} /> : <p className="muted">No lab orders yet.</p>}</div>

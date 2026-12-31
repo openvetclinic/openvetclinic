@@ -91,6 +91,24 @@ test('the chart summary shows empty sections and isolates timeline request error
   await expect(timeline.getByRole('alert')).toHaveCount(0);
 });
 
+test('the lab results shortcut opens the filtered timeline for chart entries without lab orders', async ({ page }) => {
+  const clinic = await json<{ today: string }>(await page.request.get('/api/v1/clinic'));
+  const { id: client } = await createFixture<{ id: string }>(page, 'clients', { name: 'Lab chart ' + uniqueSuffix() });
+  const { id: patient } = await createFixture<{ id: string }>(page, `clients/${client}/patients`, { name: 'Lab patient', species: 'Dog' });
+  await createFixture(page, 'patients/' + patient + '/chart/entries', {
+    kind: 'lab', title: 'External blood panel', detail: 'Results received by email.', occurred_on: clinic.today,
+  });
+  await page.goto('/#chart/' + patient);
+  const labs = page.getByRole('region', { name: 'Labs & diagnostics' });
+  await expect(labs).toContainText('No lab orders yet.');
+  await labs.getByRole('button', { name: 'View lab results' }).click();
+  const tabs = page.getByRole('navigation', { name: 'Chart sections' });
+  await expect(tabs.getByRole('button', { name: 'Timeline', exact: true })).toHaveAttribute('aria-current', 'page');
+  const timeline = page.getByRole('region', { name: 'Patient timeline' });
+  await expect(timeline.getByRole('combobox', { name: 'Filter by type' })).toHaveValue('lab');
+  await expect(timeline).toContainText('External blood panel');
+});
+
 test('inpatient census links to the seeded hourly flowsheet and read-only wall board', async ({ page }) => {
   await openWorkspacePage(page, 'Inpatient');
   await expect(page.getByRole('heading', { name: 'Current census' })).toBeVisible();
