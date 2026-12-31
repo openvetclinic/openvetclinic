@@ -76,6 +76,13 @@ test('staff grants and access lifecycle validate the target and revoke affected 
   expect(clearStaffMfa).toHaveBeenCalled();
   tx([target], [{ ...target, mfa_required: true }]);
   await expect(c.setMfaPolicy(user, recordId, { mfa_required: true })).resolves.toMatchObject({ mfa_required: true });
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('MFA_ENCRYPTION_KEY', '');
+  vi.stubEnv('SESSION_SECRET', '');
+  await expect(c.setMfaPolicy(user, recordId, { mfa_required: true })).rejects.toMatchObject({ status: 503, message: expect.stringContaining('MFA_ENCRYPTION_KEY') });
+  tx([target], [{ ...target, mfa_required: false }]);
+  await expect(c.setMfaPolicy(user, recordId, { mfa_required: false })).resolves.toMatchObject({ mfa_required: false });
+  vi.unstubAllEnvs();
   tx([target], [{}, {}]); await expect(c.revokeStaffSessions(user, recordId)).resolves.toEqual({ revoked: 2 });
   tx([target]); await expect(c.revokeStaffSessions(staff({ role: 'receptionist' }), recordId)).rejects.toThrow(/cannot manage/i);
 });

@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Put,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { PoolClient } from 'pg';
@@ -30,6 +31,7 @@ import { canManageStaffRole, PERMISSIONS, ROLES, type Role } from '../shared/rba
 import { activeSessionCondition, clearStaffMfa, CurrentUser, hashPassword, hashToken, invalidateMfaChallenges, invalidateStaffTokens, loadPermissionGrants,
   Public, RequirePermission, sessionRevocations, type AuthUser } from './auth.js';
 import { audit, pool, scope, tenant, transaction } from './db.js';
+import { isMfaEncryptionConfigured, MFA_UNCONFIGURED_MESSAGE } from './totp.js';
 import { found, id, parse, required, text } from './validation.js';
 
 const roleSchema = z.enum(ROLES);
@@ -416,6 +418,7 @@ export class AdminController {
   async setMfaPolicy(@CurrentUser() user: AuthUser, @Param('staffId') rawId: string, @Body() raw: unknown) {
     const staffId = parse(id, rawId);
     const { mfa_required } = parse(z.object({ mfa_required: z.boolean() }), raw);
+    if (mfa_required && !isMfaEncryptionConfigured()) throw new ServiceUnavailableException(MFA_UNCONFIGURED_MESSAGE);
     return transaction(async db => {
       const target = await lockStaff(db, staffId);
       await requireStaffManager(db, user, target);

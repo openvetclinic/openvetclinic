@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { buildOtpAuthUri, decodeBase32, encodeBase32, encryptTotpSecret, generateRecoveryCodes, generateTotpCode,
-  generateTotpSecret, matchingTotpStep, normalizeRecoveryCode, verifyTotpCode } from '../../../server/totp.js';
+  generateTotpSecret, isMfaEncryptionConfigured, matchingTotpStep, normalizeRecoveryCode, verifyTotpCode } from '../../../server/totp.js';
 
 const secret = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
@@ -28,9 +28,11 @@ test('configured encryption round-trips generated secrets and rejects invalid en
   vi.stubEnv('NODE_ENV', 'production');
   vi.stubEnv('SESSION_SECRET', undefined);
   vi.stubEnv('MFA_ENCRYPTION_KEY', undefined);
+  expect(isMfaEncryptionConfigured()).toBe(false);
   expect(() => encryptTotpSecret(secret)).toThrow('Configure MFA_ENCRYPTION_KEY');
   for (const env of ['SESSION_SECRET', 'MFA_ENCRYPTION_KEY'] as const) {
     vi.stubEnv(env, 'test-only-fixture');
+    expect(isMfaEncryptionConfigured()).toBe(true);
     const generated = generateTotpSecret();
     expect(decodeBase32(generated)).toHaveLength(20);
     const encrypted = encryptTotpSecret(generated);
@@ -42,6 +44,7 @@ test('configured encryption round-trips generated secrets and rejects invalid en
     vi.stubEnv(env, undefined);
   }
   vi.stubEnv('NODE_ENV', 'test');
+  expect(isMfaEncryptionConfigured()).toBe(true);
   expect(verifyTotpCode(encryptTotpSecret(secret), '287082', { timeStep: 1 })).toBe(true);
   expect(verifyTotpCode('enc:invalid', '287082', { timeStep: 1 })).toBe(false);
 });
