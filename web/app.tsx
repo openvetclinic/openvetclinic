@@ -493,16 +493,16 @@ function App() {
     onCompleted={() => { setUser(null); setSignInMessage('Password saved. Sign in with your new password.'); location.hash = 'overview'; }} />;
 
   if (user === undefined) {
-    return <><SkipLink /><main id="main-content" tabIndex={-1} className="login-shell"><p role="status" className="muted">Loading workspace…</p></main></>;
+    return <div className="staff-login"><SkipLink /><main id="main-content" tabIndex={-1} className="login-shell"><p role="status" className="muted">Loading workspace…</p></main></div>;
   }
 
   if (user === null) {
-    if (logoutPending) return <><SkipLink /><main id="main-content" tabIndex={-1} className="login-shell">
+    if (logoutPending) return <div className="staff-login"><SkipLink /><main id="main-content" tabIndex={-1} className="login-shell">
       <p role="status">Signed out on this device. Reconnect to finish signing out of the clinic server.</p>
       <button className="btn" type="button" onClick={() => {
         void completePendingStaffLogout().then(() => setLogoutPending(pendingStaffLogout())).catch(() => {});
       }}>Retry server sign-out</button>
-    </main></>;
+    </main></div>;
     return <LoginScreen branding={branding} notice={signInMessage} ssoMfa={ssoMfa.current} ssoError={new URLSearchParams(location.search).get('sso_error')}
       onLogin={session => {
         ssoMfa.current = false;

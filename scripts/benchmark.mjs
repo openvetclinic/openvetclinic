@@ -27,7 +27,7 @@ async function freePort() {
   return port;
 }
 
-async function withFixture(port, run) {
+export async function withFixture(port, run) {
   const url = new URL(process.env.DATABASE_URL ?? 'postgres://ovc_demo:ovc_demo@127.0.0.1:55432/openvetclinic');
   const admin = new pg.Client({ connectionString: url.href });
   await admin.connect();

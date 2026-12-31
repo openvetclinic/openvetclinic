@@ -207,7 +207,7 @@ button, select { cursor: pointer; }
 .topbar { background: white; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 61px; padding: 10px 32px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .topbar strong { color: #25382c; font-weight: 650; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
-.console-shell {
+.console-shell, .staff-login {
   --console-bg: #eef2f6;
   --console-surface: #fff;
   --console-subtle: #f3f6fa;
@@ -226,10 +226,12 @@ button, select { cursor: pointer; }
   --console-primary-hover: #103760;
   --muted: var(--console-muted);
   --line: var(--console-line);
+}
+.console-shell {
   background: var(--console-bg); color: var(--console-ink);
   grid-template-columns: 226px minmax(0, 1fr);
 }
-:root[data-custom-branding] .console-shell {
+:root[data-custom-branding] :is(.console-shell, .staff-login) {
   --console-sidebar: var(--brand-sidebar);
   --console-sidebar-active: var(--brand-sidebar-active);
   --console-accent: var(--brand-accent);
@@ -255,7 +257,7 @@ button, select { cursor: pointer; }
 :root:not([data-theme="dark"]) .console-shell :is(td, .empty, .lane-empty) { border-color: var(--console-line); }
 :root:not([data-theme="dark"]) .console-shell .btn:not(.primary, .soft, .link-btn) { color: var(--console-ink); border-color: var(--console-line); }
 :root:not([data-theme="dark"]) .console-shell .btn:not(.primary):hover:not(:disabled) { background: var(--console-subtle); color: var(--console-link); }
-:root[data-theme="dark"] .console-shell {
+:root[data-theme="dark"] :is(.console-shell, .staff-login) {
   --console-bg: #101925;
   --console-surface: #182535;
   --console-subtle: #213146;
@@ -467,7 +469,7 @@ td small, .table-patient small, .pet-row small { display: block; color: var(--mu
 .role-kennel { background: #eef1ee; color: #46574f; }
 .date-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .board-scroll-hint { display: none; }
-.lanes { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.lanes { position: relative; display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
 .lanes-dragging { user-select: none; -webkit-user-select: none; cursor: grabbing; }
 .lane { min-height: 320px; background: #edf0eb; border: 2px solid #e2e8df; border-radius: 12px; padding: 8px; transition: border-color .15s, background-color .15s, opacity .15s, box-shadow .15s; }
 .lane h2 { display: flex; align-items: center; gap: 6px; padding: 6px 3px 11px; font-size: 13px; white-space: nowrap; }
@@ -573,8 +575,41 @@ dialog form > label, dialog .form-grid { margin-bottom: 11px; }
 .open-chart a[aria-current], .chart-sections [aria-current] { color: var(--forest); font-weight: 800; }
 .open-chart button { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 2px 5px; }
 .chart-sections [aria-current] { background: #eaf3ed; border-color: #b6cebe; }
-.chart-summary, .chart-summary-grid, .chart-safety-grid { display: grid; gap: 12px; }
-.chart-summary-grid, .chart-safety-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.chart-summary, .chart-summary-grid { display: grid; gap: 12px; }
+.chart-summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.patient-summary { display: grid; gap: 16px; }
+.chart-summary-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chart-summary-jumps > strong { margin-right: 5px; font-size: 12px; color: var(--muted); }
+.chart-snapshot > h2 { margin: 0 0 8px; font-size: 14px; }
+.chart-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; margin: 0; }
+.chart-metrics > div, .chart-summary-tile {
+  background: var(--console-subtle, var(--surface-raised, #f4f7fb));
+  border: 1px solid var(--line); border-radius: 5px; min-width: 0; padding: 10px 12px; overflow-wrap: anywhere;
+}
+.chart-metrics dt { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.chart-metrics dd { margin: 4px 0 0; font-size: 15px; font-weight: 750; }
+.chart-metrics dd.chart-metric-note { font-size: 12px; font-weight: 500; color: var(--muted); }
+.patient-summary :is(.chart-metrics dd:first-of-type, .chart-metrics dd span, time, .chart-weight-head strong, .weight-history tbody td) {
+  font-family: var(--console-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums;
+}
+.chart-metrics > div:first-child dd.chart-metric-note { font-family: var(--console-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.chart-card.chart-summary-section { padding: 0; border-radius: 5px; }
+.chart-card > .chart-summary-section-head {
+  border-bottom: 1px solid var(--line); margin: 0; min-height: 49px; padding: 8px 14px;
+}
+.chart-summary-content { display: grid; gap: 14px; padding: 14px; }
+.chart-summary-content h3 { font-size: 14px; margin: 0 0 7px; }
+.chart-summary-tile p, .chart-summary-content .muted { margin: 4px 0 0; }
+.chart-summary-tile .chart-entry-actions { margin-top: 9px; }
+.chart-safety-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 203px), 1fr)); }
+.chart-visits > li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chart-summary-timeline { border-top: 1px solid var(--line); padding-top: 12px; }
+.chart-summary-timeline header h3 { margin: 0; }
+.patient-summary .chart-recall-overdue { background: var(--console-overdue-bg, var(--danger-bg)); color: var(--console-overdue, var(--danger-fg)); }
+.chart-summary-tile .note-state { margin-top: 4px; }
+.patient-summary .chart-demographics { margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.patient-summary .chart-weight-range { width: min(93.33%, 710px); margin-inline: auto; }
+.patient-summary .weight-history .table-scroll { margin-top: 10px; }
 .compliance-progress { width: 100%; height: 10px; accent-color: var(--green); }
 .compliance-list { margin-top: 14px; }
 .chart-card { padding: 15px; min-width: 0; overflow-wrap: anywhere; }
@@ -587,9 +622,9 @@ dialog form > label, dialog .form-grid { margin-bottom: 11px; }
 .clinical-overdue { color: #912f21; }
 .chart-items, .timeline { list-style: none; margin: 0; padding: 0; }
 .chart-items li + li, .timeline li + li { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
-.chart-items small, .timeline h3 small, .timeline-meta time { color: var(--muted); font-size: 12px; }
+.chart-items small, .timeline :is(h3, h4) small, .timeline-meta time { color: var(--muted); font-size: 12px; }
 .chart-items small { display: block; }
-.timeline h3 { margin: 5px 0; }
+.timeline :is(h3, h4) { margin: 5px 0; }
 .timeline p { white-space: pre-wrap; }
 .timeline-meta, .chart-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .chart-entry-actions { margin-top: 6px; }
@@ -776,13 +811,13 @@ button.catalog-price:hover:not(:disabled) { border-color: var(--green); }
 .login-form { display: grid; gap: 13px; }
 .login-submit { width: 100%; margin-top: 4px; }
 .demo-accounts h2 { margin-bottom: 6px; }
-.demo-accounts code { background: #edf1ec; padding: 2px 6px; border-radius: 5px; font-size: 12px; }
+.demo-accounts code { background: var(--console-subtle); padding: 2px 6px; border-radius: 5px; font-size: 12px; }
 .demo-account-list { display: grid; gap: 8px; margin-top: 14px; }
-.demo-account-btn { text-align: left; display: grid; gap: 3px; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: #fafbf9; color: inherit; transition: border-color .15s, background .15s; }
-.demo-account-btn:hover:not(:disabled) { border-color: var(--green); background: var(--soft); }
+.demo-account-btn { text-align: left; display: grid; gap: 3px; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--console-surface); color: inherit; transition: border-color .15s, background .15s; }
+.demo-account-btn:hover:not(:disabled) { border-color: var(--green); background: var(--console-subtle); }
 .demo-account-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .demo-account-btn small { color: var(--muted); font-size: 12px; }
-.demo-account-summary { color: #3d5247; font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.demo-account-summary { color: var(--muted); font-size: 12px; line-height: 1.35; margin-top: 2px; }
 
 /* Team & Roles matrix */
 .matrix-table th:not(:first-child), .matrix-table td:not(:first-child) { text-align: center; }
@@ -1018,6 +1053,34 @@ button.catalog-price:hover:not(:disabled) { border-color: var(--green); }
 :root[data-theme="dark"] .lab-trend path[fill="#a03327"] { fill: var(--danger-fg); }
 :root[data-theme="dark"] .lab-trend path[fill="#8e5108"] { fill: var(--warn-fg); }
 :root[data-theme="dark"] dialog::backdrop { background: #070c0acf; }
+
+.staff-login {
+  --green: var(--console-primary);
+  --green-hover: var(--console-primary-hover);
+  --forest: var(--console-sidebar);
+  --control-border: #5d7087;
+  --shadow: none;
+  color: var(--console-ink);
+}
+:root .staff-login .login-shell { background: var(--console-bg); }
+:root .staff-login :is(.panel, .skip-link, input, .btn:not(.primary)) { background: var(--console-surface); }
+:root .staff-login :is(.skip-link, label, input, .btn:not(.primary, .link-btn)) { color: var(--console-ink); }
+.staff-login input::placeholder { color: var(--console-muted); }
+:root .staff-login .btn:not(.primary, .link-btn) { border-color: var(--console-line); }
+:root .staff-login .btn.link-btn { color: var(--green); }
+:root .staff-login .btn:not(.primary):hover:not(:disabled) { background: var(--console-subtle); color: var(--green); }
+.staff-login .demo-account-btn :is(.role-veterinarian, .role-technician, .role-kennel) {
+  background: var(--console-subtle); color: var(--console-ink); border-color: var(--console-line);
+}
+:root[data-theme="dark"] .staff-login {
+  --green: var(--console-link);
+  --green-hover: var(--console-ink);
+  --on-primary: var(--console-bg);
+}
+:root[data-custom-branding][data-theme="dark"] .staff-login {
+  --green: color-mix(in srgb, var(--console-primary) 30%, var(--console-link));
+  --green-hover: color-mix(in srgb, var(--console-primary) 20%, var(--console-ink));
+}
 
 .onboarding-panel, .onboarding-card {
   position: fixed; right: 16px; bottom: 16px; z-index: 40;

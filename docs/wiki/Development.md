@@ -47,6 +47,15 @@ npm test
 
 The Node test runner covers board rendering, a booking-to-payment workflow (including SOAP templates, signing, addenda, and conflicts), and authentication, roles, staff, and branding. `test/payment-ledger.test.mjs` covers deposits, split payments and credit limits, tax and corrections, reconciliation, permissions, and immutable ledger records. The labs and attachments suite covers the order lifecycle, review and follow-up permissions, trends, record export, and visit-scoped uploads and validation. Integration suites create temporary PostgreSQL databases and launch isolated APIs on ports from 3001 through 3095 by default. `npm test` runs test files serially because some suites reuse port offsets. `TEST_PORT` sets the base port; the labs and attachments suite uses the base plus 14. If you override `DATABASE_URL`, use a disposable test server and a role that can create databases.
 
+The Playwright browser end-to-end suite in `test/e2e/` runs separately from `npm test`. It covers staff sign-in, front desk through billing, clinical operations, administration and outreach, and client portal and online booking workflows. With PostgreSQL running and the app built as above, run:
+
+```sh
+npx playwright install chromium
+npm run test:e2e
+```
+
+The runner creates, migrates, seeds, and drops its own temporary PostgreSQL database without using the existing demo database's data. If you override `DATABASE_URL`, use a disposable PostgreSQL server and a role that can create databases. Leave port 3100 free: Playwright starts its own app server on `127.0.0.1:3100` and does not reuse an existing server.
+
 After building, run `node --test test/registry-lifecycle.test.mjs` to test profiles, role checks, transactional merges, ownership transfers, and bereavement in isolation (default port 3016, or `TEST_PORT + 15`). To try sympathy card email in the demo, set `REMINDER_SMTP_URL=smtp://127.0.0.1:1025` and `REMINDER_EMAIL_FROM=care@example.test` when starting the API, then open [Mailpit](http://localhost:8025). A reminder worker is not required to send a card.
 
 After building, run `node --test test/scheduling-workflows.test.mjs` for recurring visits and conflicts, procedure reminders, waitlist delivery and acceptance, triage, and attendance policy and fees. This suite uses `TEST_PORT + 40` (3041 by default).
@@ -116,6 +125,7 @@ npm run build && npm run benchmark:load
 | `database/` | Numbered SQL migrations and separate demo seed |
 | `scripts/database.mjs` | Migration and seed runner |
 | `test/` | Node test suites |
+| `test/e2e/` | Playwright browser end-to-end suite |
 | `docs/wiki/` | Source of these wiki pages |
 
 For inpatient care, start with `server/inpatient.ts`, `web/inpatient.tsx`, and `database/027_inpatient_flowsheet.sql`. The TV view is in `web/wall-board.tsx` and uses the shared board event feed. `test/inpatient-flowsheet.test.mjs` covers admission and boarding conflicts, treatment recording and charge retries, discharge, and permission checks.

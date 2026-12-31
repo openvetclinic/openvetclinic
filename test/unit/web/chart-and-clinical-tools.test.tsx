@@ -3,6 +3,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { api } from '../../../web/api.js';
 import { ChartScreen } from '../../../web/chart.js';
 import { DocumentTemplatesScreen, ExportRecord, TaskWorkspace, VisitDocuments } from '../../../web/clinical-tools.js';
+import { OfflineWorkspace, rememberStaffSession, useOfflineWorkspace } from '../../../web/offline.js';
 import { clinic, day, staff, time } from './batch-fixtures.js';
 import { button, click, fireEvent, get, render, settle, submit } from './helpers.js';
 
@@ -11,19 +12,106 @@ const request=vi.mocked(api);
 beforeEach(()=>{request.mockReset();});
 async function choose(field:HTMLSelectElement,value:string) {field.value=value; await fireEvent(field,new Event('change',{bubbles:true}));}
 
+const emptyChart={
+  patient:{id:'p',name:'Milo',species:'cat'},visits:[],reminders:[],weights:[],entries:[],recent_labs:[],
+  vaccinations:[],recalls:[],insurance_policies:[],
+};
+
 test('chart opens an empty summary, moves to timeline and recovers from a filter error',async()=>{
-  const chart={patient:{id:'p',name:'Milo',species:'cat'},visits:[],reminders:[],weights:[],entries:[],recent_labs:[]};
   request.mockImplementation(async path=>{
     if(path.includes('/timeline?')) throw new Error('Timeline unavailable');
     if(path.endsWith('/timeline')) return [] as never;
-    return chart as never;
+    return emptyChart as never;
   });
   const {container}=render(<ChartScreen id="p" clinic={clinic} user={staff('clinical.read')} />);
   await settle(); expect(container.textContent).toContain('Milo'); expect(container.textContent).toContain('Allergies');
+  expect(container.textContent).toContain('No vaccinations recorded.');
+  expect(container.textContent).toContain('No weights recorded yet.');
+  expect(container.textContent).toContain('No reminders due.');
   await click(button(container,'Timeline')); expect(container.textContent).toContain('Patient timeline');
   await choose(get(container,'select'),'allergy'); expect(container.textContent).toContain('Timeline unavailable');
   await click(button(container,'Timeline'));
   expect(container.textContent).not.toContain('Timeline unavailable');
+});
+
+test('chart summary jumps to records, filters the timeline, and switches weight units',async()=>{
+  const allergy={id:'allergy',kind:'allergy',title:'Penicillin',detail:'Prior reaction',venom_code:'101',occurred_on:day};
+  const chart={...emptyChart,
+    patient:{...emptyChart.patient,client:'Owner',birth_date:'2020-01-01',estimated_age_months:12,microchip:'12345'},
+    entries:[allergy],
+    weights:[{date:day,weight_kg:'5'},{date:'2025-12-01',weight_kg:'4'}],
+    visits:[{appointment_id:'a',reason:'Wellness exam',starts_at:time}],
+    reminders:[{id:'r',channel:'email',scheduled_at:time,starts_at:time,reason:'Annual exam'}],
+    vaccinations:[{id:'v',vaccine_name:'Rabies',administered_on:day,signed_at:time,due_on:'2027-01-01'}],
+    recalls:[{id:'late',title:'Booster',due_on:'2025-12-01',stage:'overdue'},
+      {id:'future',title:'Follow-up',due_on:'2027-01-01',stage:'upcoming'}],
+    insurance_policies:[{id:'policy',insurer:'Pet Insurer',policy_number:'123'}],
+    recent_labs:[{id:'lab',panel_name:'CBC',provider_name:'Vet',ordered_at:time,status:'resulted',results:[{}],abnormal_count:1}],
+  };
+  request.mockImplementation(async path=>{
+    if(path==='patients/p/chart') return chart as never;
+    if(path.endsWith('/timeline?kind=allergy')) return [allergy] as never;
+    if(path.endsWith('/timeline')) return [] as never;
+    if(path.endsWith('/identity')) return {...chart.patient,status:'active',safety:[]} as never;
+    throw new Error('Unexpected request: '+path);
+  });
+  const scroll=vi.spyOn(window,'scrollBy').mockImplementation(()=>{});
+  const {container}=render(<main><ChartScreen id="p" clinic={clinic} user={staff('clinical.read')} /></main>);
+  await settle();
+  const summary=get(container,'.patient-summary');
+  expect(summary.textContent).toContain('+1 kg vs prior');
+  expect(summary.textContent).toContain('Prior reaction');
+  expect(summary.textContent).toContain('CBC');
+  expect(summary.textContent).toContain('1 result');
+  expect(summary.textContent).toContain('Annual exam');
+  expect(summary.textContent).toContain('Rabies');
+  expect(get(summary,'.chart-recall-overdue').textContent).toBe('Overdue');
+  expect(summary.textContent).toContain('Pet Insurer · 123');
+  expect(get(summary,'a[href="#visit/a"]').textContent).toBe('Open visit');
+  await click(button(summary,'Demographics & insurance'));
+  expect(document.activeElement).toBe(get(summary,'#chart-summary-demographics'));
+  expect(scroll).toHaveBeenCalled();
+  await click(button(summary,'View allergies in timeline'));
+  const timeline=get(summary,'[aria-label="Patient timeline"]');
+  expect(timeline.textContent).toContain('Penicillin');
+  expect(document.activeElement).toBe(get(summary,'#chart-summary-visits'));
+  await choose(get(summary,'.weight-history select'),'lb');
+  expect(get(summary,'.weight-plot').getAttribute('aria-label')).toContain('Weight trend in lb, 2 measurement(s)');
+  expect(get(summary,'.weight-history tbody').textContent).toContain('+2.205 lb');
+  await click(button(summary,'View weight history'));
+  expect(get(container,'[data-park-section="weights"]').getAttribute('aria-current')).toBe('page');
+});
+
+test('an offline chart shows only the saved summary or explains that no copy exists',async()=>{
+  const user=staff('clinical.read');
+  rememberStaffSession({user,session:{expires_at:new Date(Date.now()+600_000).toISOString(),idle_timeout_seconds:600}});
+  const alerts='Handle gently';
+  request.mockImplementation(async path=>{
+    if(path.endsWith('/timeline')) return [] as never;
+    return {...emptyChart,patient:{...emptyChart.patient,alerts},
+      visits:[{appointment_id:'a',reason:'Latest visit',starts_at:time},
+        {appointment_id:'b',reason:'Older visit',starts_at:time}]} as never;
+  });
+  function Workspace({offline,id}:{offline:boolean;id:string}){
+    const workspace=useOfflineWorkspace(null,offline,()=>{});
+    return <OfflineWorkspace.Provider value={workspace}>
+      <ChartScreen id={id} clinic={clinic} user={user} />
+    </OfflineWorkspace.Provider>;
+  }
+  const {container,rerender}=render(<Workspace offline={false} id="p" />);
+  await settle();
+  expect(container.textContent).toContain('Older visit');
+  request.mockClear();
+  rerender(<Workspace offline id="p" />);
+  expect(container.textContent).toContain('Read-only offline summary.');
+  expect(container.textContent).toContain(alerts);
+  expect(container.textContent).toContain('Latest visit');
+  expect(container.textContent).not.toContain('Older visit');
+  expect(container.querySelector('a[href="#visit/a"]')).toBeNull();
+  expect(container.querySelector('[aria-label="Patient timeline"]')).toBeNull();
+  rerender(<Workspace offline id="missing" />);
+  expect(container.textContent).toContain('No offline copy of this patient summary.');
+  expect(request).not.toHaveBeenCalled();
 });
 
 test('clinical templates select a draft and retain edits while retrying save',async()=>{
@@ -40,15 +128,13 @@ test('clinical templates select a draft and retain edits while retrying save',as
 });
 
 test('chart entry editor creates and resolves a coded problem',async()=>{
-  const patient={id:'p',name:'Milo',species:'cat'};
-  const chart={patient,visits:[],reminders:[],weights:[],entries:[],recent_labs:[]};
   let resolved=false;
   const problem={id:'problem',kind:'problem',title:'Dermatitis',occurred_on:day,venom_code:'101'};
   request.mockImplementation(async(path,method)=>{
     if(method==='PATCH'){resolved=true; return {} as never;}
     if(method==='POST') return {} as never;
     if(path.includes('/timeline')) return [{...problem,resolved_at:resolved?time:null}] as never;
-    return chart as never;
+    return emptyChart as never;
   });
   const {container}=render(<ChartScreen id="p" clinic={clinic} user={staff('clinical.read','clinical.write')} />);
   await settle();
