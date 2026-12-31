@@ -50,6 +50,7 @@ const summarySections = [
   ['demographics', 'Demographics & insurance'],
 ] as const;
 type SummarySectionKey = typeof summarySections[number][0];
+const summaryWeightLimit = 8;
 
 type SummaryEntry = Pick<TimelineEntry, 'kind' | 'id' | 'title' | 'venom_code' | 'occurred_on'> & { detail?: string };
 type Summary = Pick<Chart, 'visits' | 'reminders' | 'weights'> & {
@@ -64,7 +65,7 @@ function patientSummary(chart: Chart): Summary {
     patient: { name, species, alerts },
     visits: chart.visits.slice(0, 1),
     reminders: chart.reminders.slice(0, 3),
-    weights: chart.weights.slice(0, 8),
+    weights: chart.weights.slice(0, summaryWeightLimit + 1),
     entries: chart.entries.filter(row => safetyKinds.some(kind => kind === row.kind) || row.kind === 'lab')
       .map(({ kind, id, title, venom_code, occurred_on }) => ({ kind, id, title, venom_code, occurred_on })),
     recent_labs: labOrderSummaries(chart.recent_labs),
@@ -286,7 +287,7 @@ function SummaryPage({ data, clinic, timeline, setSection, drill, setTimelineFil
       </div>)}</div>
     </SummarySection>
     <SummarySection name="weight" action={setSection && <button className="btn compact" type="button" onClick={() => setSection('weights')}>View weight history</button>}>
-      <WeightHistory weights={data.weights.slice(0, 8)} clinic={clinic} detail changes />
+      <WeightHistory weights={data.weights} clinic={clinic} detail changes limit={summaryWeightLimit} />
     </SummarySection>
     <SummarySection name="visits">
       <div>
@@ -404,11 +405,14 @@ function weightChange(latest: WeightReading, previous: WeightReading, unit: 'kg'
   return `${format.format(change)} ${unit}`;
 }
 
-function WeightHistory({ weights, clinic, detail, changes }: { weights: WeightReading[]; clinic: Clinic; detail?: boolean; changes?: boolean }) {
+function WeightHistory({ weights, clinic, detail, changes, limit }: {
+  weights: WeightReading[]; clinic: Clinic; detail?: boolean; changes?: boolean; limit?: number;
+}) {
   const [selectedUnit, setUnit] = useState<'kg' | 'lb'>();
   const unit = selectedUnit ?? clinic.weight_unit ?? 'kg';
   if (!weights.length) return <p className="muted">No weights recorded yet.</p>;
-  const data = [...weights].reverse().map(row => ({
+  const visibleWeights = weights.slice(0, limit);
+  const data = [...visibleWeights].reverse().map(row => ({
     ...row, value: weightValue(Number(row.weight_kg), unit), time: Date.parse(row.date),
   }));
   const firstTime = data[0].time;
@@ -432,7 +436,7 @@ function WeightHistory({ weights, clinic, detail, changes }: { weights: WeightRe
       <time dateTime={data.at(-1)!.date}>{formatDate(data.at(-1)!.date, clinic)}</time></div>
     {detail && <div className="table-scroll"><table><thead><tr><th scope="col">Date</th><th scope="col">Weight ({unit})</th>
       {changes && <th scope="col">Change</th>}</tr></thead>
-      <tbody>{weights.map((row, i) => <tr key={i}><td><time dateTime={row.date}>{formatDate(row.date, clinic)}</time></td><td>{format(row)}</td>
+      <tbody>{visibleWeights.map((row, i) => <tr key={i}><td><time dateTime={row.date}>{formatDate(row.date, clinic)}</time></td><td>{format(row)}</td>
         {changes && <td>{weights[i + 1] ? weightChange(row, weights[i + 1], unit, clinic.locale) : '—'}</td>}
       </tr>)}</tbody></table></div>}
   </div>;

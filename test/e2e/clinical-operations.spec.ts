@@ -126,6 +126,25 @@ test('the lab results shortcut opens the filtered timeline for chart entries wit
   await expect(timeline).toContainText('External blood panel');
 });
 
+test('the oldest displayed summary weight uses the ninth reading to calculate its change', async ({ page }) => {
+  const clinic = await json<{ today: string }>(await page.request.get('/api/v1/clinic'));
+  const { id: client } = await createFixture<{ id: string }>(page, 'clients', { name: 'Weight chart ' + uniqueSuffix() });
+  const { id: patient } = await createFixture<{ id: string }>(page, `clients/${client}/patients`, { name: 'Weight patient', species: 'Dog' });
+  await page.route(`**/patients/${patient}/chart`, async route => {
+    const response = await route.fetch();
+    const chart = await json<Record<string, unknown>>(response);
+    const weights = Array.from({ length: 9 }, (_, i) => ({ date: offsetDate(clinic.today, -i), weight_kg: (30 - i).toString() }));
+    await route.fulfill({ response, json: { ...chart, weights } });
+  });
+  await page.goto('/#chart/' + patient);
+  const weight = page.getByRole('region', { name: 'Weight & vitals' });
+  await weight.getByRole('combobox', { name: 'Units' }).selectOption('kg');
+  const rows = weight.locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(8);
+  await expect(rows.last().getByRole('cell').last()).toHaveText('+1 kg');
+  await expect(weight.getByRole('img', { name: /Weight trend in kg, 8 measurement/ })).toBeVisible();
+});
+
 test('inpatient census links to the seeded hourly flowsheet and read-only wall board', async ({ page }) => {
   await openWorkspacePage(page, 'Inpatient');
   await expect(page.getByRole('heading', { name: 'Current census' })).toBeVisible();
