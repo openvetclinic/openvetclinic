@@ -5,6 +5,57 @@ test.beforeEach(async ({ page }) => {
   await loginAsAdmin(page);
 });
 
+test('branding previews and persists sidebar, primary and accent colors in the workspace', async ({ page }) => {
+  await openWorkspacePage(page, 'Branding', 'Clinic branding');
+  const navy = page.getByRole('button', { name: 'Surgical Navy' });
+  const sidebar = page.locator('.sidebar');
+  const accent = sidebar.locator('.clinic-mark');
+  const save = page.getByRole('button', { name: 'Save branding' });
+  const primaryPicker = page.getByLabel('Primary color picker');
+  const darkMode = page.getByRole('button', { name: 'Dark mode' });
+
+  const expectNavy = async () => {
+    await expect(navy).toHaveAttribute('aria-pressed', 'true');
+    await expect(sidebar).toHaveCSS('background-color', 'rgb(20, 35, 57)');
+    await expect(save).toHaveCSS('background-color', 'rgb(23, 77, 130)');
+    await expect(accent).toHaveCSS('background-color', 'rgb(158, 199, 229)');
+  };
+  await expectNavy();
+
+  await primaryPicker.fill('#ffffff');
+  await expect(save).toBeDisabled();
+  await openWorkspacePage(page, 'Overview', 'Clinic overview');
+  await expect(page.getByRole('button', { name: 'Book appointment' })).toHaveCSS('background-color', 'rgb(23, 77, 130)');
+  await openWorkspacePage(page, 'Branding', 'Clinic branding');
+  await expectNavy();
+
+  await darkMode.click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Royal Plum' }).click();
+  await expect(sidebar).toHaveCSS('background-color', 'rgb(47, 27, 60)');
+  await expect(save).toHaveCSS('background-color', 'rgb(107, 58, 128)');
+  await expect(accent).toHaveCSS('background-color', 'rgb(229, 208, 240)');
+
+  await primaryPicker.fill('#6b2840');
+  await expect(save).toHaveCSS('background-color', 'rgb(107, 40, 64)');
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Clinic branding saved.' })).toBeVisible();
+  await page.reload();
+  await expect(primaryPicker).toHaveValue('#6b2840');
+  await expect(sidebar).toHaveCSS('background-color', 'rgb(47, 27, 60)');
+  await expect(accent).toHaveCSS('background-color', 'rgb(229, 208, 240)');
+  await openWorkspacePage(page, 'Overview', 'Clinic overview');
+  await expect(page.getByRole('button', { name: 'Book appointment' })).toHaveCSS('background-color', 'rgb(107, 40, 64)');
+
+  await openWorkspacePage(page, 'Branding', 'Clinic branding');
+  await page.getByRole('button', { name: 'Reset defaults' }).click();
+  await expectNavy();
+  await save.click();
+  await expect(page.getByRole('status').filter({ hasText: 'Clinic branding saved.' })).toBeVisible();
+  await darkMode.click();
+  await expect(darkMode).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('staff search survey encounters and draft a marketing campaign without sending it', async ({ page }) => {
   const suffix = uniqueSuffix();
   await openWorkspacePage(page, 'Surveys');

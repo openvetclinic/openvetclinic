@@ -28,11 +28,11 @@
   font-synthesis: none;
   --muted: #566760;
   --line: #e1e6df;
-  --green: var(--brand-primary, #286348);
-  --green-hover: var(--brand-primary-hover, #1b513a);
-  --forest: var(--brand-sidebar, #15382d);
-  --forest-active: var(--brand-sidebar-active, #2b5845);
-  --accent: var(--brand-accent, #c8e0bb);
+  --green: var(--brand-primary, #174d82);
+  --green-hover: var(--brand-primary-hover, #103760);
+  --forest: var(--brand-sidebar, #142339);
+  --forest-active: var(--brand-sidebar-active, #233c57);
+  --accent: var(--brand-accent, #9ec7e5);
   --soft: var(--brand-soft, #edf5eb);
   --on-primary: white;
   --focus-ring: #1655a8;
@@ -220,23 +220,17 @@ button, select { cursor: pointer; }
   --console-overdue: #9d3a27;
   --console-overdue-bg: #fdf0ea;
   --console-mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
-  --console-sidebar: #142339;
-  --console-sidebar-active: #233c57;
-  --console-primary: #174d82;
-  --console-primary-hover: #103760;
+  --console-sidebar: var(--brand-sidebar, #142339);
+  --console-sidebar-active: var(--brand-sidebar-active, #233c57);
+  --console-accent: var(--brand-accent, #9ec7e5);
+  --console-primary: var(--brand-primary, #174d82);
+  --console-primary-hover: var(--brand-primary-hover, #103760);
   --muted: var(--console-muted);
   --line: var(--console-line);
 }
 .console-shell {
   background: var(--console-bg); color: var(--console-ink);
   grid-template-columns: 226px minmax(0, 1fr);
-}
-:root[data-custom-branding] :is(.console-shell, .staff-login) {
-  --console-sidebar: var(--brand-sidebar);
-  --console-sidebar-active: var(--brand-sidebar-active);
-  --console-accent: var(--brand-accent);
-  --console-primary: var(--brand-primary);
-  --console-primary-hover: var(--brand-primary-hover);
 }
 .console-shell::before { content: ""; grid-area: 1 / 1; background: var(--console-sidebar); }
 .console-shell > .sidebar { grid-area: 1 / 1; }
@@ -274,7 +268,7 @@ button, select { cursor: pointer; }
   --control-border: #5d7087;
 }
 .console-shell .sidebar {
-  --forest: var(--console-sidebar); --forest-active: var(--console-sidebar-active); --accent: var(--console-accent, #9ec7e5);
+  --forest: var(--console-sidebar); --forest-active: var(--console-sidebar-active); --accent: var(--console-accent);
   border-right: 1px solid #263b55; padding: 19px 12px 12px;
 }
 .console-shell .brand { margin-bottom: 15px; }
@@ -286,7 +280,7 @@ button, select { cursor: pointer; }
 .console-shell .sidebar nav a { min-height: 34px; padding: 6px 10px; margin-bottom: 2px; border-radius: 3px; font-size: 13px; color: #dce7f3; }
 .console-shell .sidebar nav a svg { width: 16px; height: 16px; color: #a9bdd2; }
 .console-shell .sidebar nav a.selected { color: #fff; }
-.console-shell .nav-caption { text-transform: uppercase; margin: 0 10px 5px; color: var(--console-accent, #a4bcd4); }
+.console-shell .nav-caption { text-transform: uppercase; margin: 0 10px 5px; color: var(--console-accent); }
 .console-nav-group { margin-bottom: 14px; }
 .console-shell .sidebar-footer-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .console-shell .sidebar-btn { border-radius: 4px; font-size: 11px; min-width: 0; padding-inline: 4px; }
@@ -308,8 +302,8 @@ button, select { cursor: pointer; }
   border-radius: 4px; border-color: var(--console-line); background: var(--console-surface); color: var(--console-ink);
 }
 .console-shell :is(.topbar, .console-panel) .btn:hover:not(:disabled) { background: var(--console-subtle); color: var(--console-link); }
-.console-shell .console-topline .btn.primary { background: var(--console-primary); border-color: var(--console-primary); color: #fff; }
-.console-shell .console-topline .btn.primary:hover:not(:disabled) { background: var(--console-primary-hover); color: #fff; }
+.console-shell .btn.primary { background: var(--console-primary); border-color: var(--console-primary); color: #fff; }
+.console-shell .btn.primary:hover:not(:disabled) { background: var(--console-primary-hover); border-color: var(--console-primary-hover); color: #fff; }
 .console-shell main { padding: 22px 27px 36px; }
 .console-shell :is(.time, .lane h2 span, .flow-grid thead th) { font-family: var(--console-mono); font-variant-numeric: tabular-nums; }
 .console-grid, .console-rail { display: grid; gap: 16px; align-items: start; }
@@ -1002,12 +996,12 @@ button.catalog-price:hover:not(:disabled) { border-color: var(--green); }
   --surface-deep: #141c18;
   --control-border: #687b70;
   --focus-ring: #a8d4ff;
-  --green: color-mix(in srgb, var(--brand-primary, #286348) 30%, #bdf1d2);
-  --green-hover: color-mix(in srgb, var(--brand-primary, #286348) 20%, #dbfbe9);
-  --forest: color-mix(in srgb, var(--brand-sidebar, #15382d) 17%, #101915);
-  --forest-active: color-mix(in srgb, var(--brand-sidebar, #15382d) 25%, #2a3831);
-  --accent: color-mix(in srgb, var(--brand-accent, #c8e0bb) 38%, #e3f5e9);
-  --soft: color-mix(in srgb, var(--brand-primary, #286348) 15%, #23322b);
+  --green: color-mix(in srgb, var(--brand-primary, #174d82) 30%, #bdf1d2);
+  --green-hover: color-mix(in srgb, var(--brand-primary, #174d82) 20%, #dbfbe9);
+  --forest: color-mix(in srgb, var(--brand-sidebar, #142339) 17%, #101915);
+  --forest-active: color-mix(in srgb, var(--brand-sidebar, #142339) 25%, #2a3831);
+  --accent: color-mix(in srgb, var(--brand-accent, #9ec7e5) 38%, #e3f5e9);
+  --soft: color-mix(in srgb, var(--brand-primary, #174d82) 15%, #23322b);
   --on-primary: #101c16;
   --shadow: none;
   --info-bg: #223744;

@@ -1,4 +1,10 @@
 export const THEME_PRESETS = {
+  surgical: {
+    label: 'Surgical Navy',
+    sidebar_color: '#142339',
+    primary_color: '#174d82',
+    accent_color: '#9ec7e5',
+  },
   forest: {
     label: 'Forest Green',
     sidebar_color: '#15382d',
@@ -33,7 +39,7 @@ export const THEME_PRESETS = {
 
 export type ThemePresetId = keyof typeof THEME_PRESETS | 'custom';
 
-export const THEME_PRESET_IDS = ['forest', 'ocean', 'slate', 'plum', 'terracotta', 'custom'] as const;
+export const THEME_PRESET_IDS = ['surgical', 'forest', 'ocean', 'slate', 'plum', 'terracotta', 'custom'] as const;
 
 export interface ClinicBranding {
   clinic_name: string;
@@ -49,10 +55,10 @@ export interface ClinicBranding {
 export const DEFAULT_BRANDING: Omit<ClinicBranding, 'clinic_name' | 'location_name'> = {
   tagline: 'PRACTICE WORKSPACE',
   logo_data_url: null,
-  theme_preset: 'forest',
-  primary_color: THEME_PRESETS.forest.primary_color,
-  sidebar_color: THEME_PRESETS.forest.sidebar_color,
-  accent_color: THEME_PRESETS.forest.accent_color,
+  theme_preset: 'surgical',
+  primary_color: THEME_PRESETS.surgical.primary_color,
+  sidebar_color: THEME_PRESETS.surgical.sidebar_color,
+  accent_color: THEME_PRESETS.surgical.accent_color,
 };
 
 export const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
