@@ -575,8 +575,41 @@ dialog form > label, dialog .form-grid { margin-bottom: 11px; }
 .open-chart a[aria-current], .chart-sections [aria-current] { color: var(--forest); font-weight: 800; }
 .open-chart button { background: transparent; border: 0; color: var(--muted); cursor: pointer; padding: 2px 5px; }
 .chart-sections [aria-current] { background: #eaf3ed; border-color: #b6cebe; }
-.chart-summary, .chart-summary-grid, .chart-safety-grid { display: grid; gap: 12px; }
-.chart-summary-grid, .chart-safety-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.chart-summary, .chart-summary-grid { display: grid; gap: 12px; }
+.chart-summary-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+.patient-summary { display: grid; gap: 16px; }
+.chart-summary-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chart-summary-jumps > strong { margin-right: 5px; font-size: 12px; color: var(--muted); }
+.chart-snapshot > h2 { margin: 0 0 8px; font-size: 14px; }
+.chart-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr)); gap: 8px; margin: 0; }
+.chart-metrics > div, .chart-summary-tile {
+  background: var(--console-subtle, var(--surface-raised, #f4f7fb));
+  border: 1px solid var(--line); border-radius: 5px; min-width: 0; padding: 10px 12px; overflow-wrap: anywhere;
+}
+.chart-metrics dt { color: var(--muted); font-size: 11px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.chart-metrics dd { margin: 4px 0 0; font-size: 15px; font-weight: 750; }
+.chart-metrics dd.chart-metric-note { font-size: 12px; font-weight: 500; color: var(--muted); }
+.patient-summary :is(.chart-metrics dd:first-of-type, .chart-metrics dd span, time, .chart-weight-head strong, .weight-history tbody td) {
+  font-family: var(--console-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums;
+}
+.chart-metrics > div:first-child dd.chart-metric-note { font-family: var(--console-mono, ui-monospace, monospace); font-variant-numeric: tabular-nums; }
+.chart-card.chart-summary-section { padding: 0; border-radius: 5px; }
+.chart-card > .chart-summary-section-head {
+  border-bottom: 1px solid var(--line); margin: 0; min-height: 49px; padding: 8px 14px;
+}
+.chart-summary-content { display: grid; gap: 14px; padding: 14px; }
+.chart-summary-content h3 { font-size: 14px; margin: 0 0 7px; }
+.chart-summary-tile p, .chart-summary-content .muted { margin: 4px 0 0; }
+.chart-summary-tile .chart-entry-actions { margin-top: 9px; }
+.chart-safety-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 203px), 1fr)); }
+.chart-visits > li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chart-summary-timeline { border-top: 1px solid var(--line); padding-top: 12px; }
+.chart-summary-timeline header h3 { margin: 0; }
+.patient-summary .chart-recall-overdue { background: var(--console-overdue-bg, var(--danger-bg)); color: var(--console-overdue, var(--danger-fg)); }
+.chart-summary-tile .note-state { margin-top: 4px; }
+.patient-summary .chart-demographics { margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+.patient-summary .chart-weight-range { width: min(93.33%, 710px); margin-inline: auto; }
+.patient-summary .weight-history .table-scroll { margin-top: 10px; }
 .compliance-progress { width: 100%; height: 10px; accent-color: var(--green); }
 .compliance-list { margin-top: 14px; }
 .chart-card { padding: 15px; min-width: 0; overflow-wrap: anywhere; }
@@ -589,9 +622,9 @@ dialog form > label, dialog .form-grid { margin-bottom: 11px; }
 .clinical-overdue { color: #912f21; }
 .chart-items, .timeline { list-style: none; margin: 0; padding: 0; }
 .chart-items li + li, .timeline li + li { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
-.chart-items small, .timeline h3 small, .timeline-meta time { color: var(--muted); font-size: 12px; }
+.chart-items small, .timeline :is(h3, h4) small, .timeline-meta time { color: var(--muted); font-size: 12px; }
 .chart-items small { display: block; }
-.timeline h3 { margin: 5px 0; }
+.timeline :is(h3, h4) { margin: 5px 0; }
 .timeline p { white-space: pre-wrap; }
 .timeline-meta, .chart-entry-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
 .chart-entry-actions { margin-top: 6px; }

@@ -20,6 +20,131 @@ test.beforeEach(async ({ page }) => {
   await loginAsAdmin(page);
 });
 
+test('the chart summary keeps clinical data, jump controls and timeline actions on one page', async ({ page }) => {
+  const clinic = await json<{ today: string }>(await page.request.get('/api/v1/clinic'));
+  const [{ patients }] = await json<{ patients: { id: string; name: string }[] }[]>(
+    await page.request.get('/api/v1/clients', { params: { q: 'Maple' } }));
+  const patient = patients.find(row => row.name === 'Maple')!;
+  const chartPath = '/api/v1/patients/' + patient.id + '/chart';
+  const chart = await json<{ visits: { appointment_id: string }[] }>(await page.request.get(chartPath));
+  const visitPath = '/api/v1/appointments/' + chart.visits[0].appointment_id + '/visit';
+  await json(await page.request.put(visitPath + '/note', {
+    data: { version: 0, subjective: '', objective: '', assessment: '', plan: '', weight_kg: 28.7, sign: false },
+  }));
+  await createFixture(page, 'patients/' + patient.id + '/chart/entries', {
+    kind: 'problem', title: 'Stiff hips', detail: 'Stiffness after rest', venom_code: '12345', occurred_on: clinic.today,
+  });
+  await createFixture(page, 'patients/' + patient.id + '/recalls', { title: 'Dental recheck', due_on: offsetDate(clinic.today, -1) });
+  await page.goto('/#chart/' + patient.id);
+  const safety = page.getByRole('region', { name: 'Safety & active list' });
+  await expect(safety).toContainText('Stiffness after rest');
+  await expect(safety).toContainText('VeNom 12345');
+  const jumps = page.getByRole('navigation', { name: 'Jump to summary section' });
+  await jumps.getByRole('button', { name: 'Weight & vitals' }).click();
+  const weight = page.getByRole('region', { name: 'Weight & vitals' });
+  const weightHeading = weight.getByRole('heading');
+  await expect(weightHeading).toBeFocused();
+  await expect(weightHeading).toBeInViewport();
+  expect(await weightHeading.evaluate(heading => {
+    const { x, y, width, height } = heading.getBoundingClientRect();
+    return heading.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+  })).toBe(true);
+  await weight.getByRole('combobox', { name: 'Units' }).selectOption('lb');
+  await expect(weight.getByRole('columnheader', { name: 'Weight (lb)' })).toBeVisible();
+
+  await safety.getByRole('button', { name: 'View active problems in timeline' }).click();
+  const timeline = page.getByRole('region', { name: 'Patient timeline' });
+  const filter = timeline.getByRole('combobox', { name: 'Filter by type' });
+  await expect(filter).toHaveValue('problem');
+  const problem = timeline.getByRole('listitem').filter({ hasText: 'Stiff hips' });
+  await problem.getByRole('button', { name: 'Mark resolved' }).click();
+  const dialog = page.getByRole('dialog');
+  const refreshPath = '**' + chartPath + '/timeline?kind=problem';
+  let releaseRefresh!: () => void;
+  const holdRefresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
+  await page.route(refreshPath, async route => {
+    await holdRefresh;
+    await route.continue();
+  });
+  try {
+    const refreshRequested = page.waitForRequest(refreshPath);
+    await dialog.getByRole('button', { name: 'Resolve entry' }).click();
+    await refreshRequested;
+    await expect(dialog).toHaveCount(0);
+    await expect(problem).toBeVisible();
+    await expect(problem.getByRole('button', { name: 'Mark resolved' })).toBeVisible();
+  } finally {
+    releaseRefresh();
+  }
+  await expect(problem.getByText('Resolved', { exact: true })).toBeVisible();
+  await expect(safety).not.toContainText('Stiff hips');
+  await filter.selectOption('image');
+  await expect(timeline.getByText('No timeline entries for this filter.')).toBeVisible();
+
+  const preventive = page.getByRole('region', { name: 'Vaccines & recalls' });
+  await expect(preventive.getByRole('listitem').filter({ hasText: 'Dental recheck' })).toContainText('Overdue');
+  const tabs = page.getByRole('navigation', { name: 'Chart sections' });
+  await preventive.getByRole('button', { name: 'View vaccines & recalls' }).click();
+  await expect(tabs.getByRole('button', { name: 'Vaccines & Recalls', exact: true })).toHaveAttribute('aria-current', 'page');
+  await tabs.getByRole('button', { name: 'Summary', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Demographics & insurance' })).toBeVisible();
+});
+
+test('the chart summary shows empty sections and isolates timeline request errors', async ({ page }) => {
+  const { id: client } = await createFixture<{ id: string }>(page, 'clients', { name: 'Empty chart ' + uniqueSuffix() });
+  const { id: patient } = await createFixture<{ id: string }>(page, `clients/${client}/patients`, { name: 'New patient', species: 'Dog' });
+  await page.route(`**/patients/${patient}/chart/timeline`, route => route.fulfill({
+    status: 503, json: { message: 'Timeline is temporarily unavailable.' },
+  }));
+  await page.goto('/#chart/' + patient);
+  const summary = page.getByRole('region', { name: 'Clinical snapshot' });
+  await expect(summary).toContainText('No visits yet');
+  await expect(page.getByRole('region', { name: 'Weight & vitals' })).toContainText('No weights recorded yet.');
+  await expect(page.getByRole('region', { name: 'Labs & diagnostics' })).toContainText('No lab orders yet.');
+  const timeline = page.getByRole('region', { name: 'Patient timeline' });
+  await expect(timeline.getByRole('alert')).toHaveText('Timeline is temporarily unavailable.');
+  await timeline.getByRole('combobox', { name: 'Filter by type' }).selectOption('allergy');
+  await expect(timeline.getByText('No timeline entries for this filter.')).toBeVisible();
+  await expect(timeline.getByRole('alert')).toHaveCount(0);
+});
+
+test('the lab results shortcut opens the filtered timeline for chart entries without lab orders', async ({ page }) => {
+  const clinic = await json<{ today: string }>(await page.request.get('/api/v1/clinic'));
+  const { id: client } = await createFixture<{ id: string }>(page, 'clients', { name: 'Lab chart ' + uniqueSuffix() });
+  const { id: patient } = await createFixture<{ id: string }>(page, `clients/${client}/patients`, { name: 'Lab patient', species: 'Dog' });
+  await createFixture(page, 'patients/' + patient + '/chart/entries', {
+    kind: 'lab', title: 'External blood panel', detail: 'Results received by email.', occurred_on: clinic.today,
+  });
+  await page.goto('/#chart/' + patient);
+  const labs = page.getByRole('region', { name: 'Labs & diagnostics' });
+  await expect(labs).toContainText('No lab orders yet.');
+  await labs.getByRole('button', { name: 'View lab results' }).click();
+  const tabs = page.getByRole('navigation', { name: 'Chart sections' });
+  await expect(tabs.getByRole('button', { name: 'Timeline', exact: true })).toHaveAttribute('aria-current', 'page');
+  const timeline = page.getByRole('region', { name: 'Patient timeline' });
+  await expect(timeline.getByRole('combobox', { name: 'Filter by type' })).toHaveValue('lab');
+  await expect(timeline).toContainText('External blood panel');
+});
+
+test('the oldest displayed summary weight uses the ninth reading to calculate its change', async ({ page }) => {
+  const clinic = await json<{ today: string }>(await page.request.get('/api/v1/clinic'));
+  const { id: client } = await createFixture<{ id: string }>(page, 'clients', { name: 'Weight chart ' + uniqueSuffix() });
+  const { id: patient } = await createFixture<{ id: string }>(page, `clients/${client}/patients`, { name: 'Weight patient', species: 'Dog' });
+  await page.route(`**/patients/${patient}/chart`, async route => {
+    const response = await route.fetch();
+    const chart = await json<Record<string, unknown>>(response);
+    const weights = Array.from({ length: 9 }, (_, i) => ({ date: offsetDate(clinic.today, -i), weight_kg: (30 - i).toString() }));
+    await route.fulfill({ response, json: { ...chart, weights } });
+  });
+  await page.goto('/#chart/' + patient);
+  const weight = page.getByRole('region', { name: 'Weight & vitals' });
+  await weight.getByRole('combobox', { name: 'Units' }).selectOption('kg');
+  const rows = weight.locator('tbody').getByRole('row');
+  await expect(rows).toHaveCount(8);
+  await expect(rows.last().getByRole('cell').last()).toHaveText('+1 kg');
+  await expect(weight.getByRole('img', { name: /Weight trend in kg, 8 measurement/ })).toBeVisible();
+});
+
 test('inpatient census links to the seeded hourly flowsheet and read-only wall board', async ({ page }) => {
   await openWorkspacePage(page, 'Inpatient');
   await expect(page.getByRole('heading', { name: 'Current census' })).toBeVisible();
