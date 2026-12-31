@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { appointmentMessageEmail } from './appointment-message-email.js';
 import { messagePath, publicMessageOrigin } from './appointment-message-links.js';
 import { publicSmtpHost, resolveEmailConfig, resolveSmsConfig, type TwilioConfig } from './messaging-provider-settings.js';
-import { DeliveryFailure, type ReminderProviders } from './reminder-worker.js';
+import { DeliveryFailure, type ReminderChannel, type ReminderProviders } from './reminder-worker.js';
 import type { ReportEmail } from './report-worker.js';
 
 type Db = Pool | PoolClient;
@@ -48,9 +48,9 @@ export async function statementEmailProvider(env: NodeJS.ProcessEnv) {
   };
 }
 
-export async function reportEmailProvider(env: NodeJS.ProcessEnv): Promise<ReportEmail | undefined> {
-  const email = await configuredEmail(env);
-  if (!email) return;
+type ConfiguredEmail = NonNullable<Awaited<ReturnType<typeof configuredEmail>>>;
+
+function reportEmailProvider(email: ConfiguredEmail): ReportEmail {
   const { sender, sendMail } = email;
   return async ({ to, clinic, subject, text, filename, csv }) => {
     const result = await sendMail({ from: { name: clinic, address: sender }, to, subject, text,
@@ -59,43 +59,61 @@ export async function reportEmailProvider(env: NodeJS.ProcessEnv): Promise<Repor
   };
 }
 
+function unconfiguredDelivery(channel: ReminderChannel, simulate: boolean): ReminderProviders[ReminderChannel] {
+  const name = channel === 'email' ? 'Email' : 'SMS';
+  return async ({ id, kind }) => {
+    if (!simulate) throw new DeliveryFailure(name + ' is not configured');
+    console.info('Simulated ' + name.toLowerCase() + ' delivery:', kind, id);
+  };
+}
+
+function reminderEmailProvider(env: NodeJS.ProcessEnv, { sender, sendMail }: ConfiguredEmail): ReminderProviders['email'] {
+  return async message => {
+    const { id, to, clinic } = message;
+    try {
+      const delivery = await sendMail({
+        from: { name: clinic, address: sender }, to,
+        ...appointmentMessageEmail(message, env),
+        messageId: `<${id}@${sender.split('@').at(-1)}>`,
+      });
+      if (!delivery.accepted.length) throw new DeliveryFailure('Email provider did not accept the message');
+    } catch (error) {
+      if (error instanceof DeliveryFailure) throw error;
+      const { responseCode } = error as { responseCode?: number };
+      if (responseCode && responseCode < 500 && responseCode >= 400) {
+        throw new DeliveryFailure('Email provider temporarily rejected the message', true);
+      }
+      throw new DeliveryFailure(responseCode ? 'Email provider rejected the message' : 'Email delivery outcome unknown');
+    }
+  };
+}
+
 export async function reminderProviders(env: NodeJS.ProcessEnv, simulate = true, db?: Db):
     Promise<ReminderProviders & { smsFrom?: string }> {
-  const providers: ReminderProviders = {
-    email: async ({ id, kind }) => {
-      if (!simulate) throw new DeliveryFailure('Email is not configured');
-      console.info('Simulated email delivery:', kind, id);
-    },
-    sms: async ({ id, kind }) => {
-      if (!simulate) throw new DeliveryFailure('SMS is not configured');
-      console.info('Simulated SMS delivery:', kind, id);
-    },
-  };
   const email = await configuredEmail(env, db);
-  if (email) {
-    const { sender, sendMail } = email;
-    providers.email = async message => {
-      const { id, to, clinic } = message;
-      try {
-        const delivery = await sendMail({
-          from: { name: clinic, address: sender }, to,
-          ...appointmentMessageEmail(message, env),
-          messageId: `<${id}@${sender.split('@').at(-1)}>`,
-        });
-        if (!delivery.accepted.length) throw new DeliveryFailure('Email provider did not accept the message');
-      } catch (error) {
-        if (error instanceof DeliveryFailure) throw error;
-        const { responseCode } = error as { responseCode?: number };
-        if (responseCode && responseCode < 500 && responseCode >= 400) {
-          throw new DeliveryFailure('Email provider temporarily rejected the message', true);
-        }
-        throw new DeliveryFailure(responseCode ? 'Email provider rejected the message' : 'Email delivery outcome unknown');
-      }
-    };
-  }
-
   const sms = await resolveSmsConfig(env, db);
-  return sms ? { ...providers, sms: twilioDelivery(env, sms), smsFrom: sms.from_number } : providers;
+  return {
+    email: email ? reminderEmailProvider(env, email) : unconfiguredDelivery('email', simulate),
+    sms: sms ? twilioDelivery(env, sms) : unconfiguredDelivery('sms', simulate),
+    ...(sms && { smsFrom: sms.from_number }),
+  };
+}
+
+function unavailableDelivery(channel: ReminderChannel): ReminderProviders[ReminderChannel] {
+  const name = channel === 'email' ? 'Email' : 'SMS';
+  console.error('Reminder worker could not load ' + name + ' provider settings.');
+  return async () => { throw new DeliveryFailure(name + ' provider is unavailable'); };
+}
+
+export async function workerMessagingProviders(env: NodeJS.ProcessEnv, db?: Db) {
+  const [email, sms] = await Promise.allSettled([configuredEmail(env, db), clinicalSmsProvider(env, db)]);
+  const providers: ReminderProviders = {
+    email: email.status === 'rejected' ? unavailableDelivery('email')
+      : email.value ? reminderEmailProvider(env, email.value) : unconfiguredDelivery('email', true),
+    sms: sms.status === 'rejected' ? unavailableDelivery('sms') : sms.value ?? unconfiguredDelivery('sms', true),
+  };
+  const reportEmail = email.status === 'fulfilled' && email.value ? reportEmailProvider(email.value) : undefined;
+  return { providers, reportEmail };
 }
 
 export async function clinicalSmsProvider(env: NodeJS.ProcessEnv, db?: Db) {
