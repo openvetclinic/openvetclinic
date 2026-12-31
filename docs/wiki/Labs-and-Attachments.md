@@ -2,7 +2,7 @@
 
 This page also covers [DICOM files and imaging](#imaging), including the optional PACS connection.
 
-Open the **Patient chart** from **Clients & pets** or a checked-in visit. The **Labs** tab shows lab orders, analyte results, review status, and trends. The chart summary shows up to three recent lab orders, with returned results ahead of orders that have no results yet.
+Open the **Patient chart** from **Clients & pets** or a checked-in visit. In the [chart summary](Clients-and-Pets#patient-chart-summary), jump to **Labs & diagnostics** for lab chart entries and up to three recent lab orders, with returned results ahead of orders that have no results yet. The standalone **Labs** tab shows orders, analyte results, review status, and trends.
 
 ## Place an order and enter results
 

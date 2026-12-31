@@ -4,7 +4,9 @@ Open the built staff workspace while connected and signed in. Load the schedule 
 
 ## Read the last loaded view
 
-Use [Schedule](Schedule#offline-schedule-and-check-in) or [Status board](Status-Board) to see the last loaded appointments for that date or view. Open **Patient summary** where available to read a previously loaded summary. A date, view, or patient you have not loaded may be unavailable. The app does not offer full charts, lab results, attachments, new bookings, signing, prescribing, or checkout offline.
+Use [Schedule](Schedule#offline-schedule-and-check-in) or [Status board](Status-Board) to see the last loaded appointments for that date or view. Open **Patient summary** where available to read a previously loaded [chart summary](Clients-and-Pets#patient-chart-summary). A date, view, or patient you have not loaded may be unavailable.
+
+The read-only Summary keeps the **Jump to** bar and four snapshot cards: **Latest weight**, **Safety**, **Active list**, and **Last visit**. It shows safety and active-list entries without their full notes, recent weight history, the last visit, recent lab order summaries and lab entry titles, and up to three due reminders. The **Preventive care** card, **Vaccines & recalls** and **Demographics & insurance** sections, full timeline, standalone chart tabs, detailed lab results, and attachments are not available offline. You cannot edit the chart, open visit details, book, sign, prescribe, or check out offline.
 
 Cached reads are limited to the current staff account, clinic and location, and to the browser tab's cached session. They expire no later than the session's absolute or idle limit. Use a trusted clinic device: the app stores snapshots in browser session storage, not in an encrypted offline database.
 

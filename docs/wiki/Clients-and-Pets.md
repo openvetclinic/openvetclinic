@@ -24,11 +24,27 @@ With appointment read access, open **Client details** and find **Attendance & No
 
 - **Add pet**: On the owner's card, enter the patient's name and species. Add breed, sex, birth date, microchip, and patient alerts as known, then select **Save pet**. Use **Edit** on the pet row to make corrections.
 - **Book**: Open the booking dialog with the pet already selected. See [Schedule](Schedule).
-- **Chart**: With clinical read access, review allergies and [Vaccines & Recalls](Vaccines-and-Recalls). Recording a tagged rabies vaccination can also update the patient's rabies tag. Use the dose calculator, view issued prescriptions and print their PDF or 80 mm thermal labels; staff with signing permission can issue prescriptions. See [Prescriptions and controlled drugs](Prescriptions-and-Controlled-Drugs).
+- **Chart**: With clinical read access, open the [patient chart summary](#patient-chart-summary).
 
 In the patient chart, authorized staff can use **Export record** to download a PDF or structured JSON file, or [share a summary PDF and selected files](Clinical-Workflows#share-a-patient-record) with an expiring link. See [Export a patient record](Clinical-Workflows#export-a-patient-record) for the date filters and what the file includes.
 
 A nonempty microchip cannot be shared by two patient records, regardless of lifecycle status. If a chip is already in use or was cleared for review in an older database, verify the chip against the patient before making corrections.
+
+## Patient chart summary
+
+The chart opens to **Summary**. Scroll down to review the chart on one page, or select a section in the **Jump to** bar. The five **Clinical snapshot** cards show **Latest weight** and the change from the previous reading, **Safety** (allergies and chart alerts), **Active list** (problems and medications), **Preventive care** (open recalls and recorded vaccinations), and **Last visit** (date and reason).
+
+| Section | What you can review or do |
+| --- | --- |
+| **Safety & active list** | Read allergies, safety alerts, active problems and current medications, with dates, details and VeNom codes where recorded. Use **View in timeline** to filter the history to that category. Staff with clinical write access can use **Add**. |
+| **Weight & vitals** | Review the weight trend and up to eight recent readings with changes from prior readings. Switch between kg and lb, or select **View weight history** for the full list. |
+| **Visits & timeline** | Open a recent visit or filter the patient's longitudinal timeline by record type. Open linked visits or images, or mark an active entry resolved if you have clinical write access. |
+| **Labs & diagnostics** | Review recent lab orders and lab chart entries. Use **View lab results** to open the Labs tab or, when there are chart entries but no lab orders, the timeline filtered to lab entries. |
+| **Vaccines & recalls** | Review vaccination history, signing status, next due dates and open preventive care recalls. Use the [Vaccines & Recalls tab](Vaccines-and-Recalls) to record vaccinations and download signed certificates. Recording a tagged rabies vaccination can also update the patient's rabies tag. |
+| **Due reminders** | Review scheduled reminders, including their channel and send time. |
+| **Demographics & insurance** | Review patient details, identifiers and recorded insurance policies. |
+
+The standalone **Timeline**, **Prescriptions**, **Vaccines & Recalls**, **Labs**, **Attachments**, **Imaging**, **Weight history**, **Reminders**, **Communications & intake**, and **Demographics** tabs are still available. Press `Alt+T` for **Timeline** or `Alt+W` for **Weight history**. Use [Prescriptions and controlled drugs](Prescriptions-and-Controlled-Drugs) for the dose calculator, issuing prescriptions and printing labels. During an outage, a [limited read-only snapshot](Offline-Check-In#read-the-last-loaded-view) may be available.
 
 With clinical read access, open a patient's **Chart** to see recent labs, the **Labs** and **Attachments** tabs, and attachments in the timeline. See [Labs and attachments](Labs-and-Attachments).
 
