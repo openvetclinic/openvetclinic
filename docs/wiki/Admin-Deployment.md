@@ -119,15 +119,16 @@ See [Offline schedule and check-in](Offline-Check-In) for the staff workflow.
 | `OVC_ADMIN_EMAIL` | Migration runner | Unset | Required with `OVC_ADMIN_PASSWORD` for provisioning or reset. Valid email up to 254 characters; trimmed and lowercased. |
 | `OVC_ADMIN_PASSWORD` | Migration runner | Unset | Required with `OVC_ADMIN_EMAIL`; 8–200 characters. Inject as a secret. |
 | `OVC_ADMIN_NAME` | Migration runner | `Clinic Admin` | Optional display name; trimmed and capped at 100 characters. |
-| `REMINDER_SMTP_URL` | API, worker | Unset | Set with `REMINDER_EMAIL_FROM` for live email. Use `smtp://` or `smtps://`. |
-| `REMINDER_EMAIL_FROM` | API, worker | Unset | Set with `REMINDER_SMTP_URL`. Use an address authorized by the SMTP provider. |
+| `MESSAGING_ENCRYPTION_KEY` | API, worker | Falls back to `SESSION_SECRET`; development-only fallback if both are unset outside production | Stable private secret for saved SMTP passwords and Twilio auth tokens. Use the same value across API instances, the worker, and restores. Production requires one of the two secrets to save credentials. |
+| `REMINDER_SMTP_URL` | API, worker | Unset | Environment fallback when no SMTP settings are saved. Set with `REMINDER_EMAIL_FROM`. Use `smtp://` or `smtps://`. |
+| `REMINDER_EMAIL_FROM` | API, worker | Unset | Environment fallback paired with `REMINDER_SMTP_URL`. Use an address authorized by the SMTP provider. |
 | `APPOINTMENT_MESSAGE_ORIGIN` | API, worker | Unset | Exact public HTTPS origin without credentials, path, query, or fragment. HTTP is allowed on loopback for demos. Used for signed appointment, intake, remote estimate, and outreach links, private discharge and clinical record share links, and Twilio appointment status callbacks. Required on the API to email clinical record share links. |
 | `PORTAL_ORIGIN` | API | `APPOINTMENT_MESSAGE_ORIGIN` | Public HTTPS origin for client portal sign-in links; loopback HTTP is accepted for local testing. |
 | `PORTAL_DEV_LINKS` | API | Unset | Set to `false` for deployment. Demo links are limited to direct loopback requests outside production. |
 | `APPOINTMENT_MESSAGE_KEY` | API, worker | Unset | Private random value of at least 32 bytes. Set on the API for signed intake, estimate, and outreach links, and on both services for signed appointment links. Clinical record links use this key if configured; changing it invalidates existing links. Not needed for discharge links or Twilio callbacks. |
 | `APPOINTMENT_CLINIC_PHONE` | API, worker | Unset | Optional public contact number for appointment emails and pages. After removing spaces, dots, parentheses, and hyphens, it must be 7–15 digits with an optional leading `+`; otherwise it is omitted. |
 | `APPOINTMENT_CLINIC_EMAIL` | API, worker | Unset | Optional public contact email for appointment emails and pages. Invalid addresses are omitted. This is not the sender setting. |
-| `TWILIO_ACCOUNT_SID` | API, worker | Unset | Required with the other Twilio variables for live SMS. Must be `AC` followed by 32 hexadecimal digits. |
+| `TWILIO_ACCOUNT_SID` | API, worker | Unset | Environment fallback when no Twilio settings are saved. Set with the other Twilio variables. Must be `AC` followed by 32 hexadecimal digits. |
 | `TWILIO_AUTH_TOKEN` | API, worker | Unset | Required with the other Twilio variables. Secret used to send SMS and verify callbacks. |
 | `TWILIO_FROM_NUMBER` | API, worker | Unset | Required with the other Twilio variables. International sender number: `+` followed by 8–15 digits, starting with a nonzero digit. |
 
@@ -210,7 +211,11 @@ For a clinic cutover, use the [CSV import and export runbook](https://github.com
 
 ## Configure email (SMTP)
 
-Set `REMINDER_SMTP_URL` and `REMINDER_EMAIL_FROM` together. Use `smtps://smtp.example.com:465` for implicit TLS or `smtp://smtp.example.com:587` for STARTTLS. Ports 465 and 587 are the respective defaults. With `smtp://`, STARTTLS is required except for `localhost` and `127.0.0.1`. If authentication is required, percent-encode the username and password in the SMTP URI and store the URI as a secret.
+Run `npm run db:migrate` to apply [`database/076_messaging_providers.sql`](https://github.com/openvetclinic/openvetclinic/blob/main/database/076_messaging_providers.sql) before starting the upgraded API and worker. Staff with `integrations.manage` can configure clinic-scoped email and SMS under [**Admin → Integrations**](Integrations#configure-email-and-sms-providers). The database stores the SMTP password and Twilio auth token encrypted with AES-256-GCM. Keep the effective `MESSAGING_ENCRYPTION_KEY` (or `SESSION_SECRET` fallback) consistent on both services and separate from database backups. If the key changes or is lost, re-enter the saved credentials. An unreadable saved credential does not automatically fall back to the environment.
+
+Saved settings take precedence for each channel. The API resolves settings when needed, and the worker reloads them each loop. Saving or clearing takes effect for subsequent jobs without a restart. Clearing a channel removes its saved settings and restores that process's environment fallback, if configured.
+
+Saved SMTP requires a public host and TLS. For an environment fallback or a private relay, set `REMINDER_SMTP_URL` and `REMINDER_EMAIL_FROM` together on the services that send mail. Use `smtps://smtp.example.com:465` for implicit TLS or `smtp://smtp.example.com:587` for STARTTLS. Ports 465 and 587 are the respective defaults. With `smtp://`, STARTTLS is required except for `localhost` and `127.0.0.1`. If authentication is required, percent-encode the username and password in the SMTP URI and store the URI as a secret.
 
 | Set SMTP on | What it sends |
 | --- | --- |
@@ -221,13 +226,15 @@ Set the public HTTPS `APPOINTMENT_MESSAGE_ORIGIN` and the same secret `APPOINTME
 
 To send client portal sign-in links, also set the API's `PORTAL_ORIGIN` or use the appointment origin fallback. Use `NODE_ENV=production` and `PORTAL_DEV_LINKS=false` on a deployment. Portal delivery does not require the reminder worker.
 
-With neither SMTP setting, appointment and recall email and staff-initiated owner update and intake email are simulated. Scheduled reports are not processed, and the API cannot send discharge, lab follow-up, sympathy, or account statement email. Statement PDFs can still be downloaded. Simulated messages are not replayed when SMTP is enabled. With only one SMTP setting, initialization fails: the worker cannot start and staff-initiated communications record a failed delivery.
+With neither saved SMTP settings nor an SMTP environment fallback, appointment and recall email and staff-initiated owner update and intake email are simulated. Scheduled reports are not processed, and the API cannot send discharge, lab follow-up, sympathy, or account statement email. Statement PDFs can still be downloaded. Simulated messages are not replayed when SMTP is enabled.
+
+The reminder worker loads email and SMS independently. If one channel cannot load its settings (for example, because its environment fallback is incomplete or a saved secret is unreadable), delivery attempts on that channel fail, while the other channel continues. Scheduled reports still run if SMTP loads successfully. Manual API delivery paths that load both providers together, including **Process due recalls**, load them sequentially; a settings error in either channel can prevent the manual pass.
 
 **Sent** means SMTP accepted the message, not that it reached the inbox. The appointment worker retries explicit temporary SMTP rejections (4xx) up to four total attempts. It marks ambiguous outcomes as failed for staff follow-up rather than resending automatically. Check the appointment's **Messages** history and use the provider's logs for bounces and rejections.
 
 ### Verify locally with Mailpit
 
-Start the demo with fictional data. In a separate shell, run the worker against the same demo database:
+Start the demo with fictional data. Use environment SMTP for loopback Mailpit; the saved settings form requires a public host. With no saved SMTP settings in the demo database, run the worker against that database in a separate shell:
 
 ```sh
 REMINDER_SMTP_URL=smtp://127.0.0.1:1025 REMINDER_EMAIL_FROM=reminders@example.test npm run reminders:work
@@ -237,7 +244,7 @@ In **Reminders & Recalls → Appointment reminders**, check that email is enable
 
 ### Optional Twilio SMS
 
-Set all three `TWILIO_*` variables on the API and worker for live SMS; if all are unset, SMS is simulated. Configure the Twilio number to POST incoming messages to `<origin>/api/v1/appointment-messages/twilio/inbound`. With the public origin set, the worker supplies the appointment status callback URL. Preserve the exact public URL and form parameters so the API can verify Twilio's signature. Verify sender registration, client consent, and opt-out handling before connecting a live number.
+Save **SMS (Twilio)** settings in **Admin → Integrations**, or set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the API and worker as the environment fallback. If neither source is configured, reminder SMS is simulated. Configure the Twilio number to POST incoming messages to `<origin>/api/v1/appointment-messages/twilio/inbound`. With the public origin set, the worker supplies the appointment status callback URL. Preserve the exact public URL and form parameters so the API can verify Twilio's signature with the active Twilio credentials. Verify sender registration, client consent, and opt-out handling before connecting a live number.
 
 ### Owner updates and intake links
 
@@ -247,13 +254,13 @@ Configure the public origin and signing key on the API for intake, including **L
 
 ### Client outreach
 
-The SMS inbox uses the same [Twilio inbound webhook](#optional-twilio-sms) as appointment messages. Incoming messages require a valid Twilio signature; repeated provider message IDs are ignored. Replies, survey invitations and campaigns send from the API, not the reminder worker. Set SMTP or Twilio variables on the API for real delivery.
+The SMS inbox uses the same [Twilio inbound webhook](#optional-twilio-sms) as appointment messages. Incoming messages require a valid Twilio signature; repeated provider message IDs are ignored. Replies, survey invitations and campaigns send from the API, not the reminder worker. The API uses saved settings or its environment fallback for real delivery.
 
 Survey links and marketing email unsubscribe links use the same `APPOINTMENT_MESSAGE_ORIGIN` and private `APPOINTMENT_MESSAGE_KEY` as intake links. Test with fictional contacts before enabling live providers.
 
 ### Lab follow-up
 
-Configure both SMTP settings on the API to send lab follow-up email, or all three Twilio settings on the API to send it by SMS. The reminder worker does not send these messages. This action does not simulate delivery when a provider is missing; it records an unconfirmed attempt without completing follow-up.
+Lab follow-up uses the API's effective SMTP settings for email or Twilio settings for SMS, whether saved in Integrations or supplied by the environment. The reminder worker does not send these messages. This action does not simulate delivery when a provider is missing; it records an unconfirmed attempt without completing follow-up.
 
 ## Configure online booking and video visits
 

@@ -146,6 +146,14 @@ For [one-step actions](Visit-Notes#record-one-step-clinical-actions), see `serve
 
 Clinical workflows are in `web/clinical-tools.tsx`, `server/clinical-documents.ts`, `server/clinical-tasks.ts`, and `server/clinical-export.ts`; their tables are in `database/025_clinical_workflows.sql`. After building, run `node --test test/clinical-workflows.test.mjs` against the same disposable PostgreSQL setup described above. To test discharge email manually with Compose's Mailpit, set `REMINDER_SMTP_URL=smtp://127.0.0.1:1025` and `REMINDER_EMAIL_FROM=care@example.test` on the **API** process. Set `APPOINTMENT_MESSAGE_ORIGIN=http://127.0.0.1:3000` there to include a local client link.
 
+## Messaging provider settings
+
+Run `npm run db:migrate` to apply `database/076_messaging_providers.sql`. The forms are in `web/integrations.tsx`, the settings API and resolvers in `server/messaging-provider-settings.ts`, and the delivery adapters and worker loop in `server/reminder-providers.ts` and `server/run-reminders.ts`.
+
+After building, run `node --test test/integrations-api-webhooks.test.mjs` against a disposable PostgreSQL database for permission, validation, redaction, encryption, audit, and fallback coverage. Run `npm run test:e2e -- admin-and-outreach.spec.ts` for the save and clear flow in **Admin → Integrations**.
+
+Saved SMTP requires a public host and TLS. For loopback Mailpit, leave SMTP unsaved in the demo database and set `REMINDER_SMTP_URL` and `REMINDER_EMAIL_FROM` in the processes you want to test. See [SMTP deployment settings](Admin-Deployment#configure-email-smtp).
+
 ## Local report email
 
 With the demo and Compose services running, start the worker in a separate terminal:
@@ -154,7 +162,7 @@ With the demo and Compose services running, start the worker in a separate termi
 REMINDER_SMTP_URL=smtp://127.0.0.1:1025 REMINDER_EMAIL_FROM=reminders@example.test npm run reminders:work
 ```
 
-Sign in with a fictional staff account with export access, schedule a report for an upcoming clinic-local time, and check [Mailpit](http://localhost:8025) for the CSV attachment. Without both SMTP settings, report schedules are not processed.
+Sign in with a fictional staff account with export access, schedule a report for an upcoming clinic-local time, and check [Mailpit](http://localhost:8025) for the CSV attachment. If the worker cannot resolve usable SMTP settings, report schedules are not processed.
 
 `server/reports.ts` serves the reporting API, `server/reporting.ts` builds report responses and serializes CSVs, and `server/report-metrics.ts` queries the underlying data. The reminder process invokes `server/report-worker.ts` to deliver schedules defined by `database/021_reporting.sql`. The reporting suite `test/reporting.test.mjs` exercises metrics, access, exports and email processing, and uses an isolated API on `TEST_PORT + 5` (3006 by default).
 

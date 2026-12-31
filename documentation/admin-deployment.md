@@ -185,7 +185,7 @@ Set the public HTTPS `APPOINTMENT_MESSAGE_ORIGIN` and the same secret `APPOINTME
 
 For portal sign-in mail, set the API's `PORTAL_ORIGIN` or use the appointment origin fallback. Set `NODE_ENV=production` and `PORTAL_DEV_LINKS=false` in deployment. Portal mail does not require the reminder worker.
 
-With neither SMTP setting, appointment and recall email and on-demand owner updates and intake email are simulated. Scheduled reports are not processed, and the API cannot send discharge, lab follow-up, sympathy, or statement email. Simulated messages are not replayed when SMTP is enabled. With only one SMTP setting, provider initialization fails.
+With neither saved SMTP settings nor an SMTP environment fallback, appointment and recall email and on-demand owner updates and intake email are simulated. Scheduled reports are not processed, and the API cannot send discharge, lab follow-up, sympathy, or statement email. Simulated messages are not replayed when SMTP is enabled. If no SMTP settings are saved and only one SMTP environment variable is set, the email provider cannot load.
 
 **Sent** means SMTP accepted the message, not that it reached the inbox. The appointment worker retries explicit temporary SMTP rejections (4xx) up to four total attempts. It marks ambiguous outcomes as failed for staff follow-up rather than resending automatically. Check the appointment's **Messages** history and use the provider's logs for bounces and rejections.
 
@@ -209,7 +209,7 @@ Configure the API as well as the worker when using on-demand email or SMS. Signe
 
 ### Lab follow-up
 
-Configure both SMTP settings on the API to send lab follow-up email, or all three Twilio settings on the API to send it by SMS. The reminder worker does not send these messages. This action does not simulate delivery when a provider is missing; it records an unconfirmed attempt without completing follow-up.
+Lab follow-up uses the API's effective SMTP settings for email or Twilio settings for SMS, whether saved in Integrations or supplied by the environment. The reminder worker does not send these messages. This action does not simulate delivery when a provider is missing; it records an unconfirmed attempt without completing follow-up.
 
 ## Configure online booking and video visits
 

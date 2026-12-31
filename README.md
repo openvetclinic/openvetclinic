@@ -177,7 +177,7 @@ Open **Client portal** from the staff sign-in page to see household pets, upcomi
 
 Households can also use **Messages** for non-urgent conversations with the clinic and **Documents** to upload files for a pet. Staff see uploaded files in clinical attachments.
 
-For email delivery, configure `REMINDER_SMTP_URL`, `REMINDER_EMAIL_FROM`, and `PORTAL_ORIGIN` (the public HTTPS origin, or loopback HTTP for local testing) on the API. `APPOINTMENT_MESSAGE_ORIGIN` is the fallback. Use `NODE_ENV=production` and `PORTAL_DEV_LINKS=false` on deployed clinics: demo links are for loopback development only.
+For email delivery, configure [SMTP](docs/wiki/Integrations.md#configure-email-and-sms-providers) in **Admin → Integrations** or through the API's environment fallback. Set `PORTAL_ORIGIN` (the public HTTPS origin, or loopback HTTP for local testing) on the API; `APPOINTMENT_MESSAGE_ORIGIN` is the fallback. Use `NODE_ENV=production` and `PORTAL_DEV_LINKS=false` on deployed clinics: demo links are for loopback development only.
 
 Staff can review requests from **Refill queue**. Refill approval uses the existing clinical signing permission and does not dispense medication. To approve an appointment request, create the booking in **Schedule**, then select it in **Portal appointment requests**.
 
@@ -197,7 +197,7 @@ Video visit types generate a link under `TELEMEDICINE_VIDEO_BASE_URL` (HTTPS, de
 
 Appointment messaging consent is off by default and is separate from marketing consent and the general contact preference. In **Clients & pets**, edit a client and enable email and/or SMS only after they opt in. SMS requires a primary phone number in international format such as `+13125550100`. The default reminder is 24 clinic-local hours before the visit; an appointment booked inside its lead time is queued immediately. The schedule's **Messages** button shows delivery attempts and suppression reasons for each appointment.
 
-Run the worker separately from the app. For a local demo with real delivery to Mailpit and simulated SMS, run this after starting the demo:
+Run the worker separately from the app. For a local demo with real delivery to loopback Mailpit and simulated SMS, leave provider settings unsaved and run this after starting the demo:
 
 ```sh
 REMINDER_SMTP_URL=smtp://127.0.0.1:1025 REMINDER_EMAIL_FROM=reminders@example.test npm run reminders:work
@@ -213,9 +213,11 @@ Pre-visit intake links use the same origin and key. A loopback development or te
 
 Set `APPOINTMENT_CLINIC_PHONE` and/or `APPOINTMENT_CLINIC_EMAIL` in both environments to show clickable public clinic contact details on appointment pages and in emails. Use the clinic front desk’s public contact information, not a staff sign-in address.
 
-Actual email delivery uses `REMINDER_SMTP_URL` and `REMINDER_EMAIL_FROM`. For live SMS, set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the worker and API. On the Twilio number, configure incoming messages to POST to `<origin>/api/v1/appointment-messages/twilio/inbound`; the worker supplies the status callback URL on each send. Keep the public URL and form unchanged through the reverse proxy so the API can verify the Twilio signature. Verify sender registration and provider opt-out handling before connecting a live number. A signed STOP disables appointment SMS; after START clears the number block, staff must record fresh consent before messages resume.
+Configure [**Email (SMTP)** and **SMS (Twilio)** in **Admin → Integrations**](docs/wiki/Integrations.md#configure-email-and-sms-providers). Saved settings apply to the API and worker without a worker restart. Clearing a channel restores the environment fallback on each service: `REMINDER_SMTP_URL` and `REMINDER_EMAIL_FROM` for SMTP, or `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` for SMS. Saved SMTP requires a public host and TLS; use the environment for private relays such as Mailpit. See the [deployment runbook](docs/wiki/Admin-Deployment.md#configure-email-smtp) for migration and encryption-key setup.
 
-Marking a patient **Deceased** cancels future booked or confirmed appointments and suppresses their pending appointment messages and open recalls. Sympathy cards are optional and sent by staff, not automatically. Set the same SMTP variables on the **API** to email a card to the current owner's opted-in primary address, or log a card sent outside the app without SMTP.
+On the Twilio number, configure incoming messages to POST to `<origin>/api/v1/appointment-messages/twilio/inbound`; the worker supplies the status callback URL for appointment messages when the public origin is configured. Keep the public URL and form unchanged through the reverse proxy so the API can verify the Twilio signature. Verify sender registration and provider opt-out handling before connecting a live number. A signed STOP disables appointment SMS; after START clears the number block, staff must record fresh consent before messages resume.
+
+Marking a patient **Deceased** cancels future booked or confirmed appointments and suppresses their pending appointment messages and open recalls. Sympathy cards are optional and sent by staff, not automatically. The API uses saved or environment SMTP settings to email a card to the current owner's opted-in primary address. Staff can also log a card sent outside the app without SMTP.
 
 Without provider configuration, each channel logs only a simulation and message ID; simulations are not replayed after switching providers. “Sent” means the provider accepted the message, not that it was delivered. A signed Twilio receipt can mark SMS “Delivered” or “Failed” in appointment history; generic SMTP does not report delivery to the app. Explicit temporary rejections are retried; ambiguous outcomes are marked failed for staff follow-up rather than resent.
 

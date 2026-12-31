@@ -146,7 +146,7 @@ Owners submit feedback or unsubscribe from marketing email using a signed link w
 
 ## Integration management
 
-The [Integrations](Integrations) screen and `/api/v1/integrations/*` require `integrations.manage` (**Manage API keys & webhooks**). Admin has it by default; the default Practice Manager role does not. This permission allows staff to issue, rotate, and revoke API keys, manage webhook subscriptions, signing secrets, and delivery retries, and configure and test the [AI SOAP Scribe](Integrations#configure-ai-soap-scribe) and [imaging PACS](Integrations#connect-an-imaging-pacs). It does not substitute for a scoped API key on [public integration routes](API#public-integrations).
+The [Integrations](Integrations) screen and `/api/v1/integrations/*` require `integrations.manage` (**Manage API keys & webhooks**). Admin has it by default; the default Practice Manager role does not. This permission allows staff to issue, rotate, and revoke API keys; manage webhook subscriptions, signing secrets, and delivery retries; configure and test the [AI SOAP Scribe](Integrations#configure-ai-soap-scribe) and [imaging PACS](Integrations#connect-an-imaging-pacs); and view, save, or clear [email and SMS provider settings](Integrations#configure-email-and-sms-providers). The settings view does not reveal saved messaging secrets. This permission does not substitute for a scoped API key on [public integration routes](API#public-integrations).
 
 ## Compliance and privacy
 
