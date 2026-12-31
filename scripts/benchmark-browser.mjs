@@ -104,6 +104,23 @@ export async function withBrowser(origin, run) {
     return await run({
       navigate, wait, evaluate, count: () => clicks,
       cookie: cookie => send('Network.setCookie', { url: origin, name: cookie.name, value: cookie.value, httpOnly: true }),
+      async mobileViewport(width, height) {
+        await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true });
+        await send('Emulation.setTouchEmulationEnabled', { enabled: true });
+      },
+      async swipeLeft(selector) {
+        const { x, y } = await evaluate(selector => {
+          const el = document.querySelector(selector);
+          el.scrollIntoView({ block: 'center', inline: 'nearest' });
+          const { left, top, width, height } = el.getBoundingClientRect();
+          return { x: Math.round(left + width / 2), y: Math.round(top + height / 2) };
+        }, selector);
+        await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+        for (const distance of [20, 40, 60]) {
+          await send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - distance, y }] });
+        }
+        await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      },
       async click(selector, text) {
         const point = await waitFor(() => evaluate((source, selector, text) => {
           const el = (0, eval)('(' + source + ')')(selector, text);
