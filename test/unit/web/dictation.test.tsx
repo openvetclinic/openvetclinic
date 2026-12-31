@@ -8,14 +8,19 @@ import { button, click, get, render, renderHook } from './helpers.js';
 class Recognition {
   static current: Recognition;
   constructor() { Recognition.current=this; }
-  start=vi.fn(); stop=vi.fn(); abort=vi.fn();
+  start=vi.fn(()=>this.onaudiostart()); stop=vi.fn(); abort=vi.fn();
   lang='';
+  onaudiostart=()=>{};
   onend=()=>{};
   onerror=(_event:{error:string})=>{};
   onresult=(_event:{resultIndex:number;results:unknown[]})=>{};
   async say(...chunks:[string,boolean][]) {
     await act(async()=>this.onresult({resultIndex:0,results:chunks.map(([transcript,isFinal])=>({0:{transcript},isFinal}))}));
   }
+}
+
+class DelayedRecognition extends Recognition {
+  start = vi.fn();
 }
 
 test('dictation reports unsupported browsers and normalizes appended text',async()=>{
@@ -95,6 +100,52 @@ test('global dictation replaces selected text only in visible editable fields',a
   expect(container.textContent).toContain('Focus a visible editable text field');
   await click(button(container,'Listening…'));
   expect(Recognition.current.stop).toHaveBeenCalledOnce();
+});
+
+test('global dictation waits for microphone capture before telling the user to speak', async () => {
+  vi.stubGlobal('SpeechRecognition', DelayedRecognition);
+  const { container } = render(<><textarea /><GlobalDictationControl /></>);
+  const area = get<HTMLTextAreaElement>(container, 'textarea');
+  vi.spyOn(area, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList);
+  await act(async () => area.focus());
+
+  await click(button(container, 'Dictate'));
+  const recognition = Recognition.current;
+  expect(recognition.start).toHaveBeenCalledOnce();
+  expect(container.textContent).not.toContain('Listening…');
+  expect(button(container, 'Starting microphone…').getAttribute('aria-pressed')).toBe('true');
+
+  await act(async () => recognition.onaudiostart());
+  expect(button(container, 'Listening…').getAttribute('aria-pressed')).toBe('true');
+  await recognition.say(['Exam normal', true]);
+  expect(area.value).toBe('Exam normal');
+});
+
+test('inline dictation can cancel microphone startup and retry after no speech', async () => {
+  vi.stubGlobal('SpeechRecognition', DelayedRecognition);
+  const { container } = render(<DictateButton onTranscript={vi.fn()} />);
+
+  await click(button(container, 'Dictate'));
+  const cancelled = Recognition.current;
+  expect(get(container, '[role=status]').textContent).toBe('Starting microphone…');
+  await click(button(container, 'Stop dictate'));
+  expect(cancelled.stop).toHaveBeenCalledOnce();
+
+  await click(button(container, 'Dictate'));
+  const silent = Recognition.current;
+  await act(async () => cancelled.onaudiostart());
+  expect(get(container, '[role=status]').textContent).toBe('Starting microphone…');
+  await act(async () => silent.onaudiostart());
+  expect(get(container, '[role=status]').textContent).toBe('Listening…');
+  await act(async () => {
+    silent.onerror({ error: 'no-speech' });
+    silent.onend();
+  });
+  expect(get(container, '[role=alert]').textContent).toContain('No speech was detected');
+
+  await click(button(container, 'Dictate'));
+  expect(container.querySelector('[role=alert]')).toBeNull();
+  expect(get(container, '[role=status]').textContent).toBe('Starting microphone…');
 });
 
 test('speech recognition startup failures surface a retryable error',async()=>{
