@@ -82,7 +82,7 @@ export function LoginScreen({ branding, notice, ssoError, ssoMfa, onLogin }: {
     }
   }
 
-  return <><SkipLink /><main id="main-content" tabIndex={-1} className="login-shell">
+  return <div className="staff-login"><SkipLink /><main id="main-content" tabIndex={-1} className="login-shell">
     <div className={challenge ? 'login-verification' : 'login-layout'}>
       <section className="panel login-card">
         <div className="login-brand">
@@ -142,7 +142,7 @@ export function LoginScreen({ branding, notice, ssoError, ssoMfa, onLogin }: {
         </div>
       </section>}
     </div>
-  </main></>;
+  </main></div>;
 }
 
 export function TokenScreen({ token, branding, onCompleted }: {

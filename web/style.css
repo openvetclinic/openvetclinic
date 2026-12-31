@@ -207,7 +207,7 @@ button, select { cursor: pointer; }
 .topbar { background: white; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 61px; padding: 10px 32px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .topbar strong { color: #25382c; font-weight: 650; }
 .topbar-right { display: flex; align-items: center; gap: 10px; }
-.console-shell {
+.console-shell, .staff-login {
   --console-bg: #eef2f6;
   --console-surface: #fff;
   --console-subtle: #f3f6fa;
@@ -226,10 +226,12 @@ button, select { cursor: pointer; }
   --console-primary-hover: #103760;
   --muted: var(--console-muted);
   --line: var(--console-line);
+}
+.console-shell {
   background: var(--console-bg); color: var(--console-ink);
   grid-template-columns: 226px minmax(0, 1fr);
 }
-:root[data-custom-branding] .console-shell {
+:root[data-custom-branding] :is(.console-shell, .staff-login) {
   --console-sidebar: var(--brand-sidebar);
   --console-sidebar-active: var(--brand-sidebar-active);
   --console-accent: var(--brand-accent);
@@ -255,7 +257,7 @@ button, select { cursor: pointer; }
 :root:not([data-theme="dark"]) .console-shell :is(td, .empty, .lane-empty) { border-color: var(--console-line); }
 :root:not([data-theme="dark"]) .console-shell .btn:not(.primary, .soft, .link-btn) { color: var(--console-ink); border-color: var(--console-line); }
 :root:not([data-theme="dark"]) .console-shell .btn:not(.primary):hover:not(:disabled) { background: var(--console-subtle); color: var(--console-link); }
-:root[data-theme="dark"] .console-shell {
+:root[data-theme="dark"] :is(.console-shell, .staff-login) {
   --console-bg: #101925;
   --console-surface: #182535;
   --console-subtle: #213146;
@@ -776,13 +778,13 @@ button.catalog-price:hover:not(:disabled) { border-color: var(--green); }
 .login-form { display: grid; gap: 13px; }
 .login-submit { width: 100%; margin-top: 4px; }
 .demo-accounts h2 { margin-bottom: 6px; }
-.demo-accounts code { background: #edf1ec; padding: 2px 6px; border-radius: 5px; font-size: 12px; }
+.demo-accounts code { background: var(--console-subtle); padding: 2px 6px; border-radius: 5px; font-size: 12px; }
 .demo-account-list { display: grid; gap: 8px; margin-top: 14px; }
-.demo-account-btn { text-align: left; display: grid; gap: 3px; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: #fafbf9; color: inherit; transition: border-color .15s, background .15s; }
-.demo-account-btn:hover:not(:disabled) { border-color: var(--green); background: var(--soft); }
+.demo-account-btn { text-align: left; display: grid; gap: 3px; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--line); background: var(--console-surface); color: inherit; transition: border-color .15s, background .15s; }
+.demo-account-btn:hover:not(:disabled) { border-color: var(--green); background: var(--console-subtle); }
 .demo-account-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .demo-account-btn small { color: var(--muted); font-size: 12px; }
-.demo-account-summary { color: #3d5247; font-size: 12px; line-height: 1.35; margin-top: 2px; }
+.demo-account-summary { color: var(--muted); font-size: 12px; line-height: 1.35; margin-top: 2px; }
 
 /* Team & Roles matrix */
 .matrix-table th:not(:first-child), .matrix-table td:not(:first-child) { text-align: center; }
@@ -1018,6 +1020,34 @@ button.catalog-price:hover:not(:disabled) { border-color: var(--green); }
 :root[data-theme="dark"] .lab-trend path[fill="#a03327"] { fill: var(--danger-fg); }
 :root[data-theme="dark"] .lab-trend path[fill="#8e5108"] { fill: var(--warn-fg); }
 :root[data-theme="dark"] dialog::backdrop { background: #070c0acf; }
+
+.staff-login {
+  --green: var(--console-primary);
+  --green-hover: var(--console-primary-hover);
+  --forest: var(--console-sidebar);
+  --control-border: #5d7087;
+  --shadow: none;
+  color: var(--console-ink);
+}
+:root .staff-login .login-shell { background: var(--console-bg); }
+:root .staff-login :is(.panel, .skip-link, input, .btn:not(.primary)) { background: var(--console-surface); }
+:root .staff-login :is(.skip-link, label, input, .btn:not(.primary, .link-btn)) { color: var(--console-ink); }
+.staff-login input::placeholder { color: var(--console-muted); }
+:root .staff-login .btn:not(.primary, .link-btn) { border-color: var(--console-line); }
+:root .staff-login .btn.link-btn { color: var(--green); }
+:root .staff-login .btn:not(.primary):hover:not(:disabled) { background: var(--console-subtle); color: var(--green); }
+.staff-login .demo-account-btn :is(.role-veterinarian, .role-technician, .role-kennel) {
+  background: var(--console-subtle); color: var(--console-ink); border-color: var(--console-line);
+}
+:root[data-theme="dark"] .staff-login {
+  --green: var(--console-link);
+  --green-hover: var(--console-ink);
+  --on-primary: var(--console-bg);
+}
+:root[data-custom-branding][data-theme="dark"] .staff-login {
+  --green: color-mix(in srgb, var(--console-primary) 30%, var(--console-link));
+  --green-hover: color-mix(in srgb, var(--console-primary) 20%, var(--console-ink));
+}
 
 .onboarding-panel, .onboarding-card {
   position: fixed; right: 16px; bottom: 16px; z-index: 40;
