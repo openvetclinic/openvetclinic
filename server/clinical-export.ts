@@ -153,7 +153,7 @@ export class ClinicalExportController {
   async share(@CurrentUser() user: AuthUser, @Param('patientId') rawPatient: string, @Body() raw: unknown) {
     const patientId = parse(id, rawPatient);
     const input = parse(shareInput, raw);
-    const send = clinicalEmailProvider(process.env);
+    const send = await clinicalEmailProvider(process.env);
     const origin = publicMessageOrigin();
     if (send && !origin) throw new ServiceUnavailableException('Configure a public message origin to email clinical record links.');
     const token = randomBytes(32).toString('base64url');

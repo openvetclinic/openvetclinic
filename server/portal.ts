@@ -87,7 +87,7 @@ export class PortalController {
   async magicLink(@Req() req: Request, @Body() raw: unknown) {
     const { email } = parse(emailSchema, raw);
     const success = { ok: true };
-    const send = clinicalEmailProvider(process.env);
+    const send = await clinicalEmailProvider(process.env);
     const origin = send && publicMessageOrigin({ APPOINTMENT_MESSAGE_ORIGIN:
       process.env.PORTAL_ORIGIN ?? process.env.APPOINTMENT_MESSAGE_ORIGIN });
     const demo = devLinks(req, Boolean(send));

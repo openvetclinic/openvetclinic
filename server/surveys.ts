@@ -116,7 +116,7 @@ export class SurveysController {
       let deliveryError: string | undefined;
       if (input.channel !== 'link' && to) {
         try {
-          await reminderProviders(process.env)[input.channel]({ ...contact, id: survey.id, to, body: config.default_message,
+          await (await reminderProviders(process.env, true, db))[input.channel]({ ...contact, id: survey.id, to, body: config.default_message,
             kind: 'visit_survey', manage: link });
         } catch {
           deliveryError = 'Delivery could not be confirmed. Confirm with the owner or copy the link.';

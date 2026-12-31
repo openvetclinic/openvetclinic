@@ -193,7 +193,7 @@ export class MarketingController {
           WHERE (tenant_id,location_id,campaign_id)=($1,$2,$3)`, [...scope, campaignId]);
         const processed = new Set(recorded.flatMap(row => [row.audience_client_id, row.client_id]));
         const recipients = (await audience(db, campaign.channel, campaign.segment_filter)).filter(row => !processed.has(row.client_id));
-        const providers = reminderProviders(process.env);
+        const providers = await reminderProviders(process.env, true, db);
         const { rows: [brand] } = await db.query<Brand>(`SELECT t.name AS clinic,b.logo_data_url AS logo,b.primary_color AS primary,
           b.sidebar_color AS sidebar,b.accent_color AS accent FROM identity.tenant t
           LEFT JOIN identity.branding b ON b.tenant_id=t.id WHERE t.id=$1`, [tenant]);

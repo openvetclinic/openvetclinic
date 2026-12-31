@@ -186,8 +186,8 @@ export class ClinicalDocumentsController {
     const appointment = parse(id, rawAppointment);
     const instructionId = parse(id, rawId);
     const { recipient } = parse(z.object({ recipient: channel === 'email' ? z.email().max(254) : z.string().regex(smsPhone) }), raw);
-    const sendEmail = channel === 'email' ? clinicalEmailProvider(process.env) : undefined;
-    const sendSms = channel === 'sms' ? clinicalSmsProvider(process.env) : undefined;
+    const sendEmail = channel === 'email' ? await clinicalEmailProvider(process.env) : undefined;
+    const sendSms = channel === 'sms' ? await clinicalSmsProvider(process.env) : undefined;
     const label = channel === 'email' ? 'Email' : 'SMS';
     if (!sendEmail && !sendSms) throw new ServiceUnavailableException(`Clinical ${label} is not configured for this clinic.`);
     const origin = publicMessageOrigin();

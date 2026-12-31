@@ -6,8 +6,6 @@ import { reminderProviders, reportEmailProvider } from './reminder-providers.js'
 import { deliverNext } from './reminder-worker.js';
 import { deliverNextReport } from './report-worker.js';
 
-const providers = reminderProviders(process.env);
-const reportEmail = reportEmailProvider(process.env);
 let running = true;
 let nextRecallCheck = 0;
 process.once('SIGTERM', () => { running = false; });
@@ -15,6 +13,7 @@ process.once('SIGINT', () => { running = false; });
 console.info('Appointment reminder worker started');
 try {
   while (running) {
+    let providers, reportEmail;
     try {
       if (await recoveryHoldActive()) {
         await delay(1000);
@@ -22,6 +21,13 @@ try {
       }
     } catch {
       console.error('Reminder worker could not check the recovery hold.');
+      await delay(1000);
+      continue;
+    }
+    try {
+      [providers, reportEmail] = await Promise.all([reminderProviders(process.env), reportEmailProvider(process.env)]);
+    } catch {
+      console.error('Reminder worker could not load messaging provider settings.');
       await delay(1000);
       continue;
     }

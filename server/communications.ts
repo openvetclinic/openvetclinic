@@ -88,7 +88,7 @@ export async function sendOwnerMessage(db: PoolClient, actor: string, contact: C
   const to = channel === 'email' ? contact.email : contact.phone;
   let delivery_error: string | undefined;
   try {
-    await reminderProviders(process.env)[channel]({ ...contact, id: entryId, to, body, kind, manage: link });
+    await (await reminderProviders(process.env, true, db))[channel]({ ...contact, id: entryId, to, body, kind, manage: link });
   } catch {
     delivery_error = 'Delivery could not be confirmed. Check with the owner before retrying.';
   }

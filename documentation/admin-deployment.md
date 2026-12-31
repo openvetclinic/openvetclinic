@@ -172,6 +172,8 @@ For a clinic cutover, run `npm run db:migrate` to apply `database/068_clinic_cut
 
 ## Configure email (SMTP)
 
+Admins can configure **Email (SMTP)** and **SMS (Twilio)** under **Admin → Integrations**. Saved settings take precedence over the environment for the API and worker. Clearing saved settings restores the environment fallback. Browser-configured SMTP requires a public host and TLS; use environment settings for a private relay. In production, configure the same `MESSAGING_ENCRYPTION_KEY` (or `SESSION_SECRET` fallback) on the API and worker to use saved credentials. Keep that key separate from database backups.
+
 Set `REMINDER_SMTP_URL` and `REMINDER_EMAIL_FROM` together. Use `smtps://smtp.example.com:465` for implicit TLS or `smtp://smtp.example.com:587` for STARTTLS. Ports 465 and 587 are the respective defaults. With `smtp://`, STARTTLS is required except for `localhost` and `127.0.0.1`. If authentication is required, percent-encode the username and password in the SMTP URI and store the URI as a secret.
 
 | Set SMTP on | What it sends |
@@ -199,7 +201,7 @@ In **Reminders & Recalls → Appointment reminders**, check that email is enable
 
 ### Optional Twilio SMS
 
-Set all three `TWILIO_*` variables on the API and worker for live SMS; if all are unset, SMS is simulated. Configure the Twilio number to POST incoming messages to `<origin>/api/v1/appointment-messages/twilio/inbound`. With the public origin set, the worker supplies the appointment status callback URL. Preserve the exact public URL and form parameters so the API can verify Twilio's signature. Verify sender registration, client consent, and opt-out handling before connecting a live number.
+Save Twilio settings in Integrations or set all three `TWILIO_*` variables on the API and worker for live SMS. With neither source configured, reminder SMS is simulated. Configure the Twilio number to POST incoming messages to `<origin>/api/v1/appointment-messages/twilio/inbound`. With the public origin set, the worker supplies the appointment status callback URL. Preserve the exact public URL and form parameters so the API can verify Twilio's signature. Verify sender registration, client consent, and opt-out handling before connecting a live number.
 
 ### Owner updates, intake, and client outreach
 

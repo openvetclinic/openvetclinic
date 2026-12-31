@@ -225,8 +225,9 @@ export class RecallsController {
 
   @RequirePermission('reminders.manage')
   @Post('recalls/process')
-  process(@CurrentUser() user: AuthUser, @Body() raw: unknown) {
-    return processRecalls(reminderProviders(process.env), parse(z.object({ as_of: date.optional() }), raw).as_of, user.id);
+  async process(@CurrentUser() user: AuthUser, @Body() raw: unknown) {
+    const { as_of } = parse(z.object({ as_of: date.optional() }), raw);
+    return processRecalls(await reminderProviders(process.env), as_of, user.id);
   }
 
   @RequirePermission('reminders.manage')
