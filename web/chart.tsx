@@ -83,7 +83,7 @@ export function ChartScreen({ id, clinic, user, initialSection }: { id: string; 
   const [section, setSection] = useState<ChartSection>(() =>
     initialSection && Object.hasOwn(sections, initialSection) ? initialSection as ChartSection : 'summary');
   const [filter, setFilter] = useState<TimelineKind | ''>('');
-  const [timeline, setTimeline] = useState<{ key: string; rows: TimelineEntry[] } | { key: string; error: string }>();
+  const [timeline, setTimeline] = useState<{ filter: TimelineKind | ''; revision: number; rows?: TimelineEntry[]; error?: string }>();
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState('');
   const [editor, setEditor] = useState<EntryKind>();
@@ -96,7 +96,6 @@ export function ChartScreen({ id, clinic, user, initialSection }: { id: string; 
   const canWrite = can(user, 'clinical.write');
   const path = 'patients/' + id + '/chart';
   const showTimeline = section === 'summary' || section === 'timeline';
-  const timelineKey = revision + ':' + filter;
   useEffect(() => {
     if (offline) {
       setEditor(undefined); setExporting(false); setResolve(undefined); setImage(undefined); setSection('summary');
@@ -113,10 +112,14 @@ export function ChartScreen({ id, clinic, user, initialSection }: { id: string; 
     if (offline || !showTimeline) return;
     let active = true;
     api<TimelineEntry[]>(path + '/timeline' + (filter ? '?kind=' + filter : ''), 'GET', undefined, { expectedStaff: user.id })
-      .then(rows => { if (active) setTimeline({ key: timelineKey, rows }); })
-      .catch(e => { if (active) setTimeline({ key: timelineKey, error: errorText(e) }); });
+      .then(rows => { if (active) setTimeline({ filter, revision, rows }); })
+      .catch(e => {
+        if (active) setTimeline(previous => ({
+          filter, revision, error: errorText(e), rows: previous?.filter === filter ? previous.rows : undefined,
+        }));
+      });
     return () => { active = false; };
-  }, [path, user.id, showTimeline, filter, timelineKey, offline]);
+  }, [path, user.id, showTimeline, filter, revision, offline]);
   function readSection(next: ChartSection) {
     setSection(next);
     chartNav.current?.querySelector<HTMLButtonElement>(`[data-park-section="${next}"]`)?.focus();
@@ -138,11 +141,11 @@ export function ChartScreen({ id, clinic, user, initialSection }: { id: string; 
       else setActionError('No image is attached to this imaging record.');
     } catch (e) { setActionError(errorText(e)); }
   }
-  const timelineResult = timeline?.key === timelineKey ? timeline : undefined;
+  const timelineResult = timeline?.filter === filter ? timeline : undefined;
   const timelinePanel = showTimeline && <TimelinePanel
     compact={section === 'summary'} user={user} clinic={clinic} filter={filter} setFilter={setFilter}
-    rows={timelineResult && 'rows' in timelineResult ? timelineResult.rows : undefined}
-    error={timelineResult && 'error' in timelineResult ? timelineResult.error : ''}
+    rows={timelineResult?.rows}
+    error={timelineResult?.revision === revision ? timelineResult.error ?? '' : ''}
     actionError={resolve ? '' : actionError} openImage={openImage} openAttachments={() => readSection('attachments')}
     onResolve={row => { setResolve(row); setActionError(''); }} />;
   if (offline) {

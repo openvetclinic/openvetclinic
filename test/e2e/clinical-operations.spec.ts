@@ -58,7 +58,24 @@ test('the chart summary keeps clinical data, jump controls and timeline actions 
   await expect(filter).toHaveValue('problem');
   const problem = timeline.getByRole('listitem').filter({ hasText: 'Stiff hips' });
   await problem.getByRole('button', { name: 'Mark resolved' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Resolve entry' }).click();
+  const dialog = page.getByRole('dialog');
+  const refreshPath = '**' + chartPath + '/timeline?kind=problem';
+  let releaseRefresh!: () => void;
+  const holdRefresh = new Promise<void>(resolve => { releaseRefresh = resolve; });
+  await page.route(refreshPath, async route => {
+    await holdRefresh;
+    await route.continue();
+  });
+  try {
+    const refreshRequested = page.waitForRequest(refreshPath);
+    await dialog.getByRole('button', { name: 'Resolve entry' }).click();
+    await refreshRequested;
+    await expect(dialog).toHaveCount(0);
+    await expect(problem).toBeVisible();
+    await expect(problem.getByRole('button', { name: 'Mark resolved' })).toBeVisible();
+  } finally {
+    releaseRefresh();
+  }
   await expect(problem.getByText('Resolved', { exact: true })).toBeVisible();
   await expect(safety).not.toContainText('Stiff hips');
   await filter.selectOption('image');
