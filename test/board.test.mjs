@@ -3,6 +3,46 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
+import { withBrowser } from '../scripts/benchmark-browser.mjs';
+import { withFixture } from '../scripts/benchmark.mjs';
+
+test('status board keeps both horizontal touch scrollers inside a mobile viewport', { timeout: 60000 }, async () => {
+  await withFixture(undefined, async origin => {
+    const login = await fetch(origin + '/api/v1/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'admin@willowcreek.vet', password: 'demo1234' }),
+    });
+    assert.equal(login.status, 200);
+    const session = login.headers.get('set-cookie').split(';')[0];
+    const separator = session.indexOf('=');
+    await withBrowser(origin, async browser => {
+      const lanes = '[aria-label="Status board lanes"]';
+      const table = '[aria-label="Patients on site"] .table-scroll';
+      await browser.mobileViewport(390, 844);
+      await browser.cookie({ name: session.slice(0, separator), value: session.slice(separator + 1) });
+      await browser.navigate('#board');
+      await browser.wait('populated Status Board and patients on site', (lanes, table) =>
+        !!document.querySelector(lanes + ' .board-card .sr-only') && !!document.querySelector(table + ' tbody tr'),
+      lanes, table);
+
+      const widths = await browser.evaluate(() => ({
+        viewport: innerWidth, document: document.documentElement.scrollWidth,
+      }));
+      assert.deepEqual(widths, { viewport: 390, document: 390 });
+      for (const [scroller, target] of [
+        [lanes, lanes + ' .lane:first-child h2'],
+        [table, table + ' thead th:nth-child(2)'],
+      ]) {
+        assert.ok(await browser.evaluate(selector => {
+          const el = document.querySelector(selector);
+          return el.scrollWidth > el.clientWidth && el.scrollLeft === 0;
+        }, scroller), scroller + ' starts with horizontal overflow');
+        await browser.swipeLeft(target);
+        await browser.wait(scroller + ' scrolled after a swipe', selector => document.querySelector(selector).scrollLeft > 0, scroller);
+      }
+    });
+  });
+});
 
 test('board distinguishes two visits for the same patient at the same clinic-local time', async () => {
   const vite = await createServer({
