@@ -2,6 +2,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { api, ApiError, type Appointment, type Patient } from '../../../web/api.js';
 import { BoardingScreen } from '../../../web/boarding.js';
+import { OfflineWorkspace, useOfflineWorkspace } from '../../../web/offline.js';
 import { AppointmentTable, Board, Booking, Schedule } from '../../../web/schedule.js';
 import { UndoWorkspace } from '../../../web/undo.js';
 import { client, clinic as base, day, staff, time } from './batch-fixtures.js';
@@ -388,7 +389,7 @@ test('appointment list reschedules a visit and cancels it with a reason',async()
 
 test('overview shows appointment details without prices and lets staff review message history',async()=>{
   const row={id:'a',patient_id:'p',client_id:'c',patient:'Milo',client:'Owner',provider:'Vet',provider_id:'vet',
-    provider_role:'veterinarian',technician:'Alex',technician_id:'alex',room_id:null,room_name:null,room_category:null,
+    provider_role:'veterinarian',technician:'Alex',technician_id:'alex',room_id:'room-1',room_name:'Exam Room 1',room_category:'exam',
     type_id:'follow-up',type_color:'green',requires_technician:false,ends_at:day+'T10:30:00Z',reason:'',version:1,
     local_date:day,local_time:'10:00',local_end_time:'10:30',needs_scheduling_review:false,scheduling_review_note:'',
     has_visit:false,breed:'',series_id:null,occurrence_index:null,is_procedure:true,local_drop_off_time:'10:00',local_pick_up_time:'15:00',
@@ -403,10 +404,14 @@ test('overview shows appointment details without prices and lets staff review me
   expect(container.textContent).toContain('Multi-pet');
   expect(container.textContent).toContain('Alert: Nervous');
   expect(container.textContent).toContain('Fasting: 8 hours');
+  expect(get(container,'.queue-visit-details').textContent).toContain('Exam Room 1');
   expect(container.textContent).not.toContain('Deposit required');
-  const actions=get<HTMLDetailsElement>(container,'details');
-  actions.open=true;
-  await click(button(actions,'Messages for Milo'));
+  const actions=button(container,'Actions for Milo');
+  expect(container.querySelector('[role=menu]')).toBeNull();
+  await click(actions);
+  expect(actions.getAttribute('aria-expanded')).toBe('true');
+  await click(button(get(container,'[role=menu]'),'Messages'));
+  expect(actions.getAttribute('aria-expanded')).toBe('false');
   expect(request).toHaveBeenCalledWith('appointments/a/reminders');
   expect(get(container,'dialog').textContent).toContain('No messages were queued');
   await click(button(container,'Close dialog'));
@@ -414,6 +419,96 @@ test('overview shows appointment details without prices and lets staff review me
   rerender(<AppointmentTable {...props} />);
   expect(container.textContent).toContain('Deposit required');
   expect(get(container,'a[href="https://visit.example.test"]').textContent).toBe('Join video visit');
+});
+
+test('overview actions are grouped by permission and dismiss without stretching the queue',async()=>{
+  const row={id:'a',patient_id:'p',client_id:'c',patient:'Milo',client:'Owner',provider:'Vet',provider_role:'veterinarian',
+    starts_at:time,status_at:time,status:'checked_in',species:'dog',type:'Exam',version:1,local_date:day,has_visit:true} as Appointment;
+  const onChange=vi.fn();
+  const props={rows:[row,{...row,id:'b',patient:'Luna'}],clinic,onChange,overview:true};
+  const {container,rerender}=render(<AppointmentTable {...props} user={staff('appointments.read','appointments.status','clinical.read')} />);
+  const milo=button(container,'Actions for Milo');
+  const luna=button(container,'Actions for Luna');
+  const key=(target:EventTarget,name:string)=>fireEvent(target,new KeyboardEvent('keydown',{key:name,bubbles:true,cancelable:true}));
+  await key(milo,'ArrowDown');
+  const menu=get(container,'[role=menu]');
+  expect(document.activeElement).toBe(get(menu,'a[href="#visit/a"]'));
+  await key(document.activeElement!,'ArrowDown');
+  expect(document.activeElement).toBe(get(menu,'a[href="#chart/p"]'));
+  expect(menu.querySelector('select')).toBeNull();
+  expect(menu.querySelector('.is-danger')?.textContent).toBe('Cancel booking');
+  await key(document.activeElement!,'Escape');
+  expect(document.activeElement).toBe(milo);
+  expect(container.querySelector('[role=menu]')).toBeNull();
+  await click(milo);
+  await click(luna);
+  expect(milo.getAttribute('aria-expanded')).toBe('false');
+  expect(container.querySelectorAll('[role=menu]')).toHaveLength(1);
+  await click(get(container,'th'));
+  expect(luna.getAttribute('aria-expanded')).toBe('false');
+  await click(milo);
+  request.mockRejectedValueOnce(new Error('Status unavailable'));
+  await click(button(get(container,'[role=menu]'),'With doctor'));
+  expect(container.querySelector('[role=menu]')).toBeNull();
+  expect(get(container,'[role=alert]').textContent).toBe('Status unavailable');
+  await click(milo);
+  request.mockResolvedValueOnce({version:2});
+  await click(button(get(container,'[role=menu]'),'With doctor'));
+  expect(request).toHaveBeenLastCalledWith('appointments/a/status','POST',{
+    status:'with_doctor',version:1,reason:undefined,acknowledge_future:false,
+  });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  await click(milo);
+  await click(button(get(container,'[role=menu]'),'Cancel booking'));
+  expect(container.querySelector('[role=menu]')).toBeNull();
+  expect(get(container,'dialog').textContent).toContain('Cancel Milo’s appointment?');
+  await click(button(container,'Keep appointment'));
+  rerender(<AppointmentTable {...props} user={staff('appointments.read')} />);
+  await click(milo);
+  expect([...get(container,'[role=menu]').querySelectorAll('[role=menuitem]')].map(item=>item.textContent)).toEqual(['Messages']);
+  await fireEvent(window,new Event('resize'));
+  expect(container.querySelector('[role=menu]')).toBeNull();
+  rerender(<AppointmentTable {...props} user={staff('clinical.tasks')} />);
+  await click(milo);
+  expect(get(container,'[role=menu] a').getAttribute('href')).toBe('#tasks/a');
+  await click(get(container,'th'));
+  rerender(<AppointmentTable {...props} user={staff()} />);
+  expect(container.querySelector('.queue-menu-trigger')).toBeNull();
+});
+
+test('overview intake opens its own dialog after the queue menu closes',async()=>{
+  const row={id:'a',patient:'Milo',client:'Owner',provider:'Vet',starts_at:time,status:'booked',species:'dog',type:'Exam'} as Appointment;
+  request.mockResolvedValueOnce([]);
+  const {container}=render(<AppointmentTable rows={[row]} clinic={clinic} user={staff('appointments.book')} onChange={vi.fn()} overview />);
+  await click(button(container,'Actions for Milo'));
+  await click(button(get(container,'[role=menu]'),'Send intake form'));
+  expect(container.querySelector('[role=menu]')).toBeNull();
+  expect(get(container,'dialog').textContent).toContain('Send intake form · Milo');
+  expect(request).toHaveBeenCalledWith('intake-forms?appointmentId=a','GET',undefined,expect.objectContaining({passive:true}));
+});
+
+test('overview offers offline check-in and hides it once queued',async()=>{
+  const row={id:'a',patient_id:'p',patient:'Milo',client:'Owner',provider:'Vet',starts_at:time,local_date:day,
+    status:'booked',version:1,species:'dog',type:'Exam'} as Appointment;
+  const user=staff('appointments.read','appointments.status','clinical.read');
+  const onChange=vi.fn();
+  function Queue() {
+    const workspace=useOfflineWorkspace(user,true,onChange);
+    return <OfflineWorkspace.Provider value={workspace}>
+      <AppointmentTable rows={[row]} clinic={clinic} user={user} onChange={onChange} overview />
+    </OfflineWorkspace.Provider>;
+  }
+  const {container}=render(<Queue />);
+  const trigger=button(container,'Actions for Milo');
+  await click(trigger);
+  const labels=()=>[...get(container,'[role=menu]').querySelectorAll('[role=menuitem]')].map(item=>item.textContent);
+  expect(labels()).toEqual(['Patient summary','Check in']);
+  await click(button(get(container,'[role=menu]'),'Check in'));
+  expect(get(container,'[role=status]').textContent).toBe('Queued offline');
+  expect(request).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+  await click(trigger);
+  expect(labels()).toEqual(['Patient summary']);
 });
 
 test('series cancellation keeps the appointment on API failure and reports successful cancellation',async()=>{
