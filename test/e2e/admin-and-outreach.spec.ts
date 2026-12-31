@@ -77,12 +77,35 @@ test('staff search seeded catalog items and add and archive a wellness plan tier
   await expect(tier).toContainText('Archived');
 });
 
+test('the sidebar groups available administration links by staff permissions', async ({ page }) => {
+  const navigation = mainNavigation(page);
+  const administration = navigation.getByRole('group', { name: 'Administration' });
+  const adminLinks = ['Team & roles', 'Audit Log', 'Branding', 'CSV clinic import', 'Integrations'];
+  await expect(administration.getByRole('link')).toHaveText(adminLinks);
+  for (const name of adminLinks) {
+    await expect(navigation.getByRole('link', { name, exact: true })).toHaveCount(1);
+  }
+
+  const signOut = () => page.getByRole('complementary').filter({ has: navigation })
+    .getByRole('button', { name: 'Sign out', exact: true }).click();
+  await signOut();
+  await page.getByRole('button', { name: /Jordan Kim/ }).click();
+  await expect(administration.getByRole('link')).toHaveText(['Team & roles', 'Branding', 'CSV clinic import']);
+  await expect(navigation.getByRole('link', { name: 'Integrations', exact: true })).toHaveCount(0);
+  await expect(navigation.getByRole('link', { name: 'Audit Log', exact: true })).toHaveCount(0);
+
+  await signOut();
+  await page.getByRole('button', { name: /Dr\. Maya Chen/ }).click();
+  await expect(navigation).toBeVisible();
+  await expect(administration).toHaveCount(0);
+});
+
 test('staff can inspect team permissions, audit, compliance, backups, and CSV imports', async ({ page }) => {
   await openWorkspacePage(page, 'Team & roles');
   await expect(page.getByRole('heading', { name: 'Role permissions matrix' })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: 'Dr. Maya Chen' })).toBeVisible();
 
-  await openWorkspacePage(page, 'Audit log');
+  await openWorkspacePage(page, 'Audit Log', 'Audit log');
   await expect(page.getByRole('button', { name: 'Apply filters' })).toBeEnabled();
   await expect(page.getByRole('columnheader', { name: 'Outcome' })).toBeVisible();
 
