@@ -268,6 +268,114 @@ function AiScribePanel() {
   </section>;
 }
 
+type MessagingProviderSummary = {
+  source: 'saved' | 'environment' | 'unconfigured';
+  has_secret: boolean;
+  host?: string; port?: number; secure?: boolean; username?: string; from_address?: string;
+  account_sid?: string; from_number?: string;
+};
+
+function MessagingProviderPanel({ channel }: { channel: 'email' | 'sms' }) {
+  const [config, setConfig] = useState<MessagingProviderSummary>();
+  const [revision, setRevision] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const email = channel === 'email';
+  const name = email ? 'SMTP' : 'Twilio';
+  const title = email ? 'Email (SMTP)' : 'SMS (Twilio)';
+  const path = root + 'messaging/' + channel;
+
+  useEffect(() => {
+    let active = true;
+    api<MessagingProviderSummary>(path)
+      .then(summary => { if (active) setConfig(summary); })
+      .catch(e => { if (active) setError(errorText(e)); });
+    return () => { active = false; };
+  }, [path]);
+
+  async function update(method: 'PUT' | 'DELETE', body?: Record<string, unknown>) {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await api<MessagingProviderSummary>(path, method, body);
+      setConfig(updated);
+      setRevision(current => current + 1);
+      setMessage(method === 'PUT' ? name + ' settings saved.' : name + ' settings cleared.');
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const value = (key: string) => String(fields.get(key) ?? '');
+    void update('PUT', email ? {
+      host: value('host'), port: Number(value('port')), secure: value('security') === 'tls',
+      username: value('username'), password: value('password'), from_address: value('from_address'),
+    } : {
+      account_sid: value('account_sid'), auth_token: value('auth_token'), from_number: value('from_number'),
+    });
+  }
+
+  function clear() {
+    if (window.confirm(`Clear saved ${name} settings? Delivery will use the server environment if configured.`)) {
+      void update('DELETE');
+    }
+  }
+
+  const source = config?.source;
+  const badge = source === 'saved' ? 'Saved' : source === 'environment' ? 'Environment' : source === 'unconfigured'
+    ? 'Not configured' : error ? 'Unavailable' : 'Loading…';
+  const secretHint = config?.has_secret && source === 'saved' ? 'Configured · leave blank to keep saved secret'
+    : config?.has_secret ? 'Configured in environment · enter a secret to save here' : undefined;
+
+  return <section className="panel" style={{ marginBottom: 14 }} aria-labelledby={channel + '-provider-heading'}>
+    <div className="panel-head">
+      <div>
+        <h2 id={channel + '-provider-heading'}>{title}</h2>
+        <p>{email ? 'Send clinic email through your SMTP server.' : 'Send and receive clinic text messages through Twilio.'}</p>
+      </div>
+      <span className={`badge ${source === 'saved' ? 'badge-confirmed' : source === 'environment' ? 'badge-checked_in' : 'badge-booked'}`}><i />{badge}</span>
+    </div>
+    <form className="detail-form billing-stack" key={revision} onSubmit={save}>
+      {config && <div className="form-grid">{email ? <>
+        <label>SMTP host<input name="host" required maxLength={253} defaultValue={config.host}
+          placeholder="smtp.example.com" disabled={busy} /></label>
+        <label>Port<input name="port" type="number" required min={1} max={65535} defaultValue={config.port ?? 587}
+          disabled={busy} /></label>
+        <label>Transport security<select name="security" defaultValue={config.secure ? 'tls' : 'starttls'} disabled={busy}>
+          <option value="starttls">STARTTLS</option><option value="tls">Implicit TLS</option>
+        </select></label>
+        <label>From email address<input name="from_address" type="email" required maxLength={254}
+          defaultValue={config.from_address} disabled={busy} /></label>
+        <label>SMTP username<input name="username" maxLength={320} autoComplete="off"
+          defaultValue={config.username} disabled={busy} /></label>
+        <label>SMTP password<input name="password" type="password" maxLength={4096} autoComplete="new-password"
+          placeholder={secretHint} disabled={busy} /></label>
+      </> : <>
+        <label>Twilio Account SID<input name="account_sid" required pattern="AC[0-9a-fA-F]{32}"
+          defaultValue={config.account_sid} disabled={busy} /></label>
+        <label>Twilio from number<input name="from_number" type="tel" required pattern="[+][1-9][0-9]{7,14}"
+          placeholder="+15551234567" defaultValue={config.from_number} disabled={busy} /></label>
+        <label>Twilio auth token<input name="auth_token" type="password" maxLength={4096} autoComplete="new-password"
+          placeholder={secretHint} disabled={busy} /></label>
+      </>}</div>}
+      <p className="muted">Saved settings override the server environment. Secrets are encrypted and never shown after saving.</p>
+      <Alert error={error} />
+      {message && <p className="success" role="status">{message}</p>}
+      {config && <div className="billing-inline">
+        <button className="btn primary" disabled={busy}>Save {name} settings</button>
+        {source === 'saved' && <button type="button" className="btn" disabled={busy} onClick={clear}>Clear saved {name} settings</button>}
+      </div>}
+    </form>
+  </section>;
+}
+
 export function IntegrationsScreen() {
   const [meta, setMeta] = useState<Metadata>();
   const [keys, setKeys] = useState<ApiKey[]>([]);
@@ -346,11 +454,13 @@ export function IntegrationsScreen() {
   return <>
     <header className="page-head"><div>
       <div className="eyebrow">ADMINISTRATION</div>
-      <h1>Integrations</h1><p>Manage public API access, webhook subscriptions, and delivery logs.</p>
+      <h1>Integrations</h1><p>Manage messaging providers, public API access, webhooks, and delivery logs.</p>
     </div></header>
     <Alert error={error} />
     {!meta && !error && <p role="status">Loading integrations…</p>}
     {secret && <OneTimeSecret key={secret.value} secret={secret} onDismiss={() => setSecret(undefined)} />}
+    <MessagingProviderPanel channel="email" />
+    <MessagingProviderPanel channel="sms" />
     <AiScribePanel />
     <PacsPanel />
     <section className="panel" style={{ marginBottom: 14 }}>

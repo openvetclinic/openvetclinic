@@ -2,12 +2,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { recoveryHoldActive } from './backups.js';
 import { pool } from './db.js';
 import { processRecalls } from './recall-delivery.js';
-import { reminderProviders, reportEmailProvider } from './reminder-providers.js';
+import { workerMessagingProviders } from './reminder-providers.js';
 import { deliverNext } from './reminder-worker.js';
 import { deliverNextReport } from './report-worker.js';
 
-const providers = reminderProviders(process.env);
-const reportEmail = reportEmailProvider(process.env);
 let running = true;
 let nextRecallCheck = 0;
 process.once('SIGTERM', () => { running = false; });
@@ -25,6 +23,7 @@ try {
       await delay(1000);
       continue;
     }
+    const { providers, reportEmail } = await workerMessagingProviders(process.env);
     if (Date.now() >= nextRecallCheck) {
       nextRecallCheck = Date.now() + 60000;
       try {

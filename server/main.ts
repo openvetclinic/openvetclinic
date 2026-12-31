@@ -34,6 +34,7 @@ import { ComplianceController } from './compliance.js';
 import { OnboardingController } from './onboarding.js';
 import { InventoryController } from './inventory.js';
 import { IntegrationsController } from './integrations.js';
+import { MessagingProviderSettingsController } from './messaging-provider-settings.js';
 import { InsuranceClaimsController, InsurancePoliciesController } from './insurance.js';
 import { PurchasingController } from './purchasing.js';
 import { InpatientController } from './inpatient.js';
@@ -84,7 +85,7 @@ import { processDueWebhookDeliveries, reportDeliveryError } from './webhooks.js'
     SpeciesController, GroomingController, ComplianceController, OnboardingController, BackupsController,
     PortalController, PortalAppointmentsController, StaffPortalMessagesController, RefillsController, OnlineBookingController,
     InsuranceClaimsController, InsurancePoliciesController, WellnessEnrollmentsController, WellnessPlansController,
-    IntegrationsController, AiScribeSettingsController, AiSoapDraftsController, PublicApiController, VisitActionsController, ClinicalAlertsController,
+    IntegrationsController, MessagingProviderSettingsController, AiScribeSettingsController, AiSoapDraftsController, PublicApiController, VisitActionsController, ClinicalAlertsController,
     PortalStripeController, StripePublicController, TextToPayController,
     PacsSettingsController, ImagingController, PatientImagingController],
   providers: [{ provide: APP_GUARD, useClass: AuthGuard }],

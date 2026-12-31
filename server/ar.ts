@@ -245,7 +245,7 @@ export class AccountsReceivableController {
     const to = statement.client.email.trim();
     if (!z.email().safeParse(to).success) throw new BadRequestException('Add a valid primary email address to the client profile first.');
     try {
-      const send = statementEmailProvider(process.env);
+      const send = await statementEmailProvider(process.env);
       if (!send) throw new Error();
       await send({ to, clinic: statement.clinic.name, filename: statement.filename, pdf: statement.pdf });
     } catch {

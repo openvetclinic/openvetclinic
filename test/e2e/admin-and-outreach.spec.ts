@@ -128,6 +128,54 @@ test('staff can inspect clinic configuration and integration controls', async ({
   await expect(page.getByRole('heading', { name: 'Delivery logs' })).toBeVisible();
 });
 
+test('admin can save, update, and clear email and SMS provider settings', async ({ page }) => {
+  await openWorkspacePage(page, 'Integrations');
+  const email = page.getByRole('region', { name: 'Email (SMTP)' });
+  const sms = page.getByRole('region', { name: 'SMS (Twilio)' });
+  await expect(email.getByText('Not configured', { exact: true })).toBeVisible();
+  await expect(sms.getByText('Not configured', { exact: true })).toBeVisible();
+
+  await email.getByLabel('SMTP host').fill('127.0.0.1');
+  await email.getByLabel('From email address').fill('clinic@example.test');
+  await email.getByRole('button', { name: 'Save SMTP settings' }).click();
+  await expect(email.getByRole('alert')).toContainText('SMTP host must resolve to a public IP address.');
+  await email.getByLabel('SMTP host').fill('1.1.1.1');
+  await email.getByLabel('Transport security').selectOption('tls');
+  await email.getByLabel('Port', { exact: true }).fill('465');
+  await email.getByLabel('SMTP username').fill('clinic');
+  await email.getByLabel('SMTP password').fill('example-smtp-password');
+  await email.getByRole('button', { name: 'Save SMTP settings' }).click();
+  await expect(email.getByRole('status')).toHaveText('SMTP settings saved.');
+
+  await sms.getByLabel('Twilio Account SID').fill('AC' + '1'.repeat(32));
+  await sms.getByLabel('Twilio from number').fill('+15551234567');
+  await sms.getByRole('button', { name: 'Save Twilio settings' }).click();
+  await expect(sms.getByRole('alert')).toContainText('Enter the Twilio auth token');
+  await sms.getByLabel('Twilio auth token').fill('example-twilio-token');
+  await sms.getByRole('button', { name: 'Save Twilio settings' }).click();
+  await expect(sms.getByRole('status')).toHaveText('Twilio settings saved.');
+
+  await page.reload();
+  for (const [card, field] of [[email, 'SMTP password'], [sms, 'Twilio auth token']] as const) {
+    await expect(card.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(card.getByLabel(field)).toHaveValue('');
+    await expect(card.getByLabel(field)).toHaveAttribute('placeholder', /leave blank to keep/);
+  }
+  await expect(email.getByLabel('SMTP host')).toHaveValue('1.1.1.1');
+  await expect(sms.getByLabel('Twilio from number')).toHaveValue('+15551234567');
+  await email.getByLabel('From email address').fill('updated@example.test');
+  await email.getByRole('button', { name: 'Save SMTP settings' }).click();
+  await expect(email.getByRole('status')).toHaveText('SMTP settings saved.');
+  await expect(email.getByLabel('SMTP password')).toHaveAttribute('placeholder', /leave blank to keep/);
+
+  for (const [card, provider] of [[email, 'SMTP'], [sms, 'Twilio']] as const) {
+    page.once('dialog', dialog => dialog.accept());
+    await card.getByRole('button', { name: `Clear saved ${provider} settings` }).click();
+    await expect(card.getByRole('status')).toHaveText(`${provider} settings cleared.`);
+    await expect(card.getByText('Not configured', { exact: true })).toBeVisible();
+  }
+});
+
 test('staff can inspect their sessions, MFA, and password settings and sign out', async ({ page }) => {
   const sidebar = page.getByRole('complementary').filter({ has: mainNavigation(page) });
   await sidebar.getByRole('button', { name: 'Sessions', exact: true }).click();

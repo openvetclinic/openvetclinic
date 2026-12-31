@@ -383,7 +383,7 @@ export function recordSympathyCard(actor: string, ownerId: string, patientId: st
     if (!found(patient, 'Patient').deceased) throw new ConflictException('Only deceased patients can have a sympathy card.');
     if (method === 'email') {
       if (!client.email || !client.reminder_email) throw new ConflictException('The client has not opted in to email. You can log a card instead.');
-      const send = clinicalEmailProvider(process.env);
+      const send = await clinicalEmailProvider(process.env, db);
       if (!send) throw new ServiceUnavailableException('Email delivery is not configured. You can log a card instead.');
       try {
         await send({ to: client.email, clinic: client.clinic, subject: 'With sympathy from ' + client.clinic, text: message });

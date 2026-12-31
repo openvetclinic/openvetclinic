@@ -170,8 +170,11 @@ export class SmsInboxController {
       const messageId = randomUUID();
       let sid: string | void = undefined;
       let error: string | undefined;
+      let from = '';
       try {
-        sid = await reminderProviders(process.env).sms({ id: messageId, to: phone, body, kind: 'status_update',
+        const { sms, smsFrom } = await reminderProviders(process.env, true, db);
+        from = smsFrom ?? '';
+        sid = await sms({ id: messageId, to: phone, body, kind: 'status_update',
           clinic: clinic.name, logo: null, primary: null, accent: null, sidebar: null });
       } catch {
         error = 'Delivery could not be confirmed.';
@@ -180,7 +183,7 @@ export class SmsInboxController {
       const { rows: [message] } = await db.query(`INSERT INTO clinical.sms_messages
         (tenant_id,location_id,id,thread_id,direction,body,from_phone,to_phone,provider_sid,delivery_status,delivery_error,sent_by)
         VALUES ($1,$2,$3,$4,'outbound',$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-      [...scope, messageId, threadId, body, process.env.TWILIO_FROM_NUMBER ?? '', phone, sid, delivery, error, user.id]);
+      [...scope, messageId, threadId, body, from, phone, sid, delivery, error, user.id]);
       await db.query(`UPDATE clinical.sms_threads SET last_message_at=clock_timestamp(),
         last_message_preview=left($4,160),updated_at=clock_timestamp()
         WHERE (tenant_id,location_id,id)=($1,$2,$3)`, [...scope, threadId, body]);

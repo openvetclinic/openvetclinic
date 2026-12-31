@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -27,7 +27,10 @@ test('admin-managed public API keys and signed webhook delivery', { timeout: 30_
   await maintenance.query('CREATE DATABASE ' + dbName);
   url.pathname = '/' + dbName;
   const port = Number(process.env.TEST_PORT ?? 3001) + 70;
-  const env = { ...process.env, DATABASE_URL: url.href, HOST: '127.0.0.1', PORT: String(port), OVC_WEBHOOK_ALLOW_LOOPBACK: '1' };
+  const env = { ...process.env, DATABASE_URL: url.href, HOST: '127.0.0.1', PORT: String(port), OVC_WEBHOOK_ALLOW_LOOPBACK: '1',
+    APPOINTMENT_MESSAGE_ORIGIN: `http://127.0.0.1:${port}`,
+    REMINDER_SMTP_URL: 'smtp://relay:fixture-email-password@127.0.0.1:1025', REMINDER_EMAIL_FROM: 'env@example.test',
+    TWILIO_ACCOUNT_SID: 'AC' + 'a'.repeat(32), TWILIO_AUTH_TOKEN: 'fixture-sms-token', TWILIO_FROM_NUMBER: '+15551234567' };
   execFileSync(process.execPath, ['scripts/database.mjs', '--seed'], { env });
   db = new pg.Client({ connectionString: url.href });
   await db.connect();
@@ -56,6 +59,75 @@ test('admin-managed public API keys and signed webhook delivery', { timeout: 30_
   cookie = loginCookie(admin);
   const bearer = key => ({ authorization: 'Bearer ' + key });
   let writeKey;
+
+  await t.test('messaging providers are permission-gated, redacted, encrypted, validated and audited', async () => {
+    const emailPath = 'integrations/messaging/email', smsPath = 'integrations/messaging/sms';
+    const email = { host: '1.1.1.1', port: 587, secure: false, username: 'clinic', from_address: 'clinic@example.test' };
+    const sms = { account_sid: 'AC' + 'b'.repeat(32), from_number: '+15557654321' };
+    for (const [path, body] of [[emailPath, email], [smsPath, sms]]) {
+      await call(path, 401, 'GET', undefined, { cookie: '' });
+      for (const method of ['GET', 'PUT', 'DELETE']) {
+        await call(path, 403, method, method === 'PUT' ? body : undefined, { cookie: loginCookie(manager) });
+      }
+    }
+    const emailEnv = { source: 'environment', has_secret: true, host: '127.0.0.1', port: 1025, secure: false,
+      username: 'relay', from_address: env.REMINDER_EMAIL_FROM };
+    const smsEnv = { source: 'environment', has_secret: true, account_sid: env.TWILIO_ACCOUNT_SID, from_number: env.TWILIO_FROM_NUMBER };
+    assert.deepEqual((await call(emailPath)).data, emailEnv);
+    assert.deepEqual((await call(smsPath)).data, smsEnv);
+    const password = 'test-smtp-password', auth_token = 'test-twilio-token';
+    for (const host of ['127.0.0.1', '10.0.0.1', '169.254.169.254', '::1', 'https://example.com']) {
+      await call(emailPath, 400, 'PUT', { ...email, host, password });
+    }
+    await call(emailPath, 400, 'PUT', { ...email, port: 65536, password });
+    await call(emailPath, 400, 'PUT', { ...email, from_address: 'not-an-email', password });
+    await call(emailPath, 400, 'PUT', email);
+    await call(smsPath, 400, 'PUT', { ...sms, from_number: '5557654321', auth_token });
+    await call(smsPath, 400, 'PUT', { ...sms, account_sid: 'AC123', auth_token });
+    await call(smsPath, 400, 'PUT', sms);
+    const summary = { source: 'saved', has_secret: true };
+    assert.deepEqual((await call(emailPath, 200, 'PUT', { ...email, password })).data, { ...email, ...summary });
+    assert.deepEqual((await call(smsPath, 200, 'PUT', { ...sms, auth_token })).data, { ...sms, ...summary });
+    assert.deepEqual((await call(emailPath)).data, { ...email, ...summary });
+    assert.deepEqual((await call(smsPath)).data, { ...sms, ...summary });
+
+    const secrets = async () => (await db.query(`SELECT password_encrypted,auth_token_encrypted
+      FROM integrations.smtp_config CROSS JOIN integrations.twilio_config`)).rows[0];
+    const stored = await secrets();
+    assert.match(stored.password_encrypted, /^enc:v1:/);
+    assert.match(stored.auth_token_encrypted, /^enc:v1:/);
+    assert.ok(!JSON.stringify(stored).includes(password) && !JSON.stringify(stored).includes(auth_token));
+    assert.equal((await call(emailPath, 200, 'PUT', { ...email, from_address: 'new@example.test', password: '' })).data.from_address,
+      'new@example.test');
+    const updatedNumber = '+15556789012';
+    assert.equal((await call(smsPath, 200, 'PUT', { ...sms, from_number: updatedNumber })).data.from_number, updatedNumber);
+    assert.deepEqual(await secrets(), stored);
+    await call(emailPath, 400, 'PUT', { ...email, username: 'different' });
+    await call(smsPath, 400, 'PUT', { ...sms, account_sid: 'AC' + 'c'.repeat(32) });
+
+    const receiptPath = '/api/v1/appointment-messages/twilio/status/' + randomUUID();
+    async function receipt(account, token, status) {
+      const fields = { AccountSid: account, MessageSid: 'SM' + 'd'.repeat(32), MessageStatus: 'delivered' };
+      const target = env.APPOINTMENT_MESSAGE_ORIGIN + receiptPath;
+      const signature = createHmac('sha1', token).update(target + Object.keys(fields).sort().map(k => k + fields[k]).join('')).digest('base64');
+      const response = await fetch(target, { method: 'POST', headers: { 'X-Twilio-Signature': signature },
+        body: new URLSearchParams(fields) });
+      assert.equal(response.status, status);
+    }
+    await receipt(sms.account_sid, auth_token, 204);
+    await receipt(smsEnv.account_sid, env.TWILIO_AUTH_TOKEN, 403);
+    assert.deepEqual((await call(emailPath, 200, 'DELETE')).data, emailEnv);
+    assert.deepEqual((await call(smsPath, 200, 'DELETE')).data, smsEnv);
+    assert.deepEqual((await call(emailPath)).data, emailEnv);
+    assert.deepEqual((await call(smsPath)).data, smsEnv);
+    assert.equal(await secrets(), undefined);
+    await receipt(smsEnv.account_sid, env.TWILIO_AUTH_TOKEN, 204);
+    const { rows: events } = await db.query(`SELECT action,metadata FROM audit.event
+      WHERE action LIKE 'integrations.smtp.%' OR action LIKE 'integrations.twilio.%' ORDER BY occurred_at`);
+    assert.deepEqual(events.map(row => row.action), ['integrations.smtp.updated', 'integrations.twilio.updated',
+      'integrations.smtp.updated', 'integrations.twilio.updated', 'integrations.smtp.cleared', 'integrations.twilio.cleared']);
+    assert.ok(events.every(event => Object.keys(event.metadata).length === 0));
+  });
 
   await t.test('keys are authorized, scoped, expiring, hashed, rotatable and audited', async () => {
     await call(keyPath, 403, 'GET', undefined, { cookie: loginCookie(manager) });

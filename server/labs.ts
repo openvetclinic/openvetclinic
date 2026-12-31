@@ -34,8 +34,8 @@ const queueInput = z.object({
   abnormal_only: z.enum(['true', 'false']).default('false'),
 });
 
-function providerConfigured(provider: typeof clinicalEmailProvider | typeof clinicalSmsProvider) {
-  try { return Boolean(provider(process.env)); }
+async function providerConfigured(provider: typeof clinicalEmailProvider | typeof clinicalSmsProvider, db: PoolClient) {
+  try { return Boolean(await provider(process.env, db)); }
   catch { return false; }
 }
 
@@ -230,8 +230,8 @@ export class LabsController {
         AND (NOT $5::boolean OR r.abnormal_count>0)`,
       [...scope, filter.scope === 'mine' ? user.id : null, filter.status, filter.abnormal_only === 'true']);
       await audit(db, user.id, 'lab.queue.viewed', user.id);
-      const email_configured = providerConfigured(clinicalEmailProvider);
-      const sms_configured = providerConfigured(clinicalSmsProvider);
+      const email_configured = await providerConfigured(clinicalEmailProvider, db);
+      const sms_configured = await providerConfigured(clinicalSmsProvider, db);
       return rows.map(row => ({ ...row, email_configured, sms_configured }));
     });
   }
@@ -311,7 +311,7 @@ export class LabsController {
       const subject = 'Lab result follow-up: ' + contact.panel_name;
       let delivery_error: string | undefined;
       try {
-        await reminderProviders(process.env, false)[channel]({ ...contact, id: communicationId, to, body, subject, kind: 'lab_followup' });
+        await (await reminderProviders(process.env, false, db))[channel]({ ...contact, id: communicationId, to, body, subject, kind: 'lab_followup' });
       } catch {
         delivery_error = 'Delivery could not be confirmed. Check with the owner before retrying.';
       }

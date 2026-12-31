@@ -9,7 +9,7 @@ import { Public } from './auth.js';
 import { eligibleStaff, findClinicConflict, lockClinicSettings, requiredEquipment, selectAppointmentResources } from './clinic-availability.js';
 import { pool, scope, tenant, transaction } from './db.js';
 import { devLinks, requirePortalSession } from './portal.js';
-import { clinicalEmailProvider, reminderProviders } from './reminder-providers.js';
+import { clinicalEmailProvider, clinicalSmsProvider } from './reminder-providers.js';
 import { bookingConflict, createAppointment, hasPatientOverlap, localStart, lockStaffMembers } from './scheduling.js';
 import { date, found, id, parse, required, text } from './validation.js';
 
@@ -224,8 +224,8 @@ export class OnlineBookingController {
   @HttpCode(200)
   async requestCode(@Req() req: Request, @Body() raw: unknown) {
     const { channel, contact } = parse(codeRequest, raw);
-    const emailProvider = channel === 'email' ? clinicalEmailProvider(process.env) : undefined;
-    const smsProvider = channel === 'sms' && process.env.TWILIO_ACCOUNT_SID ? reminderProviders(process.env).sms : undefined;
+    const emailProvider = channel === 'email' ? await clinicalEmailProvider(process.env) : undefined;
+    const smsProvider = channel === 'sms' ? await clinicalSmsProvider(process.env) : undefined;
     const hasProvider = Boolean(emailProvider || smsProvider);
     const demo = !hasProvider && devLinks(req, false);
     if (!hasProvider && !demo) throw new ServiceUnavailableException('We cannot send a code this way. Try another option or call the clinic.');

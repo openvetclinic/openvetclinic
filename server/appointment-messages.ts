@@ -10,24 +10,25 @@ import { audit, pool, scope, tenant, transaction } from './db.js';
 import { suppressReminders } from './reminders.js';
 import { offerCancelledSlot, recordTransition } from './scheduling.js';
 import { ingestSms, lockSmsNumber, smsPhone } from './sms-inbox.js';
+import { resolveSmsConfig } from './messaging-provider-settings.js';
 import { id, parse } from './validation.js';
 
 const smsSid = /^(?:SM|MM)[0-9a-fA-F]{32}$/;
 
-function twilioForm(req: Request, raw: unknown): Record<string, string> {
+async function twilioForm(req: Request, raw: unknown) {
   const origin = publicMessageOrigin();
-  const key = process.env.TWILIO_AUTH_TOKEN;
   const signature = req.get('X-Twilio-Signature') ?? '';
-  if (!origin || !key || !raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ForbiddenException();
+  if (!origin || !signature || !raw || typeof raw !== 'object' || Array.isArray(raw)) throw new ForbiddenException();
   const entries = Object.entries(raw);
   if (entries.some(([, value]) => typeof value !== 'string')) throw new ForbiddenException();
   const form = Object.fromEntries(entries) as Record<string, string>;
+  const config = await resolveSmsConfig();
+  if (!config || form.AccountSid !== config.account_sid) throw new ForbiddenException();
   const payload = origin + req.originalUrl + Object.keys(form).sort().map(k => k + form[k]).join('');
-  const expected = createHmac('sha1', key).update(payload).digest('base64');
+  const expected = createHmac('sha1', config.auth_token).update(payload).digest('base64');
   if (signature.length !== expected.length || Buffer.byteLength(signature) !== expected.length ||
-      !timingSafeEqual(Buffer.from(signature), Buffer.from(expected)) ||
-      form.AccountSid !== process.env.TWILIO_ACCOUNT_SID) throw new ForbiddenException();
-  return form;
+      !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) throw new ForbiddenException();
+  return { form, fromNumber: config.from_number };
 }
 
 async function suppressClientChannel(db: PoolClient, clientId: string, channel: 'email' | 'sms', reason: string) {
@@ -132,8 +133,8 @@ export class AppointmentMessagesController {
   @Post('twilio/inbound')
   @HttpCode(200)
   async inbound(@Req() req: Request, @Body() body: unknown, @Res() res: Response) {
-    const form = twilioForm(req, body);
-    if (!smsPhone.test(form.To) || form.To !== process.env.TWILIO_FROM_NUMBER || !smsPhone.test(form.From) || !smsSid.test(form.MessageSid)) {
+    const { form, fromNumber } = await twilioForm(req, body);
+    if (!smsPhone.test(form.To) || form.To !== fromNumber || !smsPhone.test(form.From) || !smsSid.test(form.MessageSid)) {
       throw new ForbiddenException();
     }
     const keyword = (form.OptOutType ?? form.Body ?? '').trim().toUpperCase();
@@ -165,7 +166,7 @@ export class AppointmentMessagesController {
   @Post('twilio/status/:messageId')
   @HttpCode(204)
   async receipt(@Param('messageId') rawId: string, @Req() req: Request, @Body() body: unknown) {
-    const form = twilioForm(req, body);
+    const { form } = await twilioForm(req, body);
     const messageId = parse(id, rawId);
     if (!smsSid.test(form.MessageSid)) throw new ForbiddenException();
     const status = form.MessageStatus === 'delivered' ? 'delivered' :
