@@ -336,4 +336,16 @@ test('staff MFA and direct clinical record sharing', { timeout: 45000 }, async t
     await db.query("UPDATE clinical.record_share SET expires_at=now()-interval '1 day' WHERE id=$1", [share.id]);
     await request(share.share_url, { status: 404 });
   });
+
+  await t.test('returns 503 instead of 500 when MFA encryption key is unconfigured in production', async () => {
+    await stopServer();
+    await startServer({ NODE_ENV: 'production', MFA_ENCRYPTION_KEY: '', SESSION_SECRET: '' });
+    const prodAdmin = (await login('admin')).cookie;
+    const prodStaff = (await login('jamie')).cookie;
+    const startRes = await mutate('auth/mfa/enroll/start', prodStaff, {}, 503);
+    assert.match(startRes.data.message, /MFA_ENCRYPTION_KEY/);
+    const policyRes = await mutate(adminMfa + 'policy', prodAdmin, { mfa_required: true }, 503, 'PATCH');
+    assert.match(policyRes.data.message, /MFA_ENCRYPTION_KEY/);
+    await mutate(adminMfa + 'policy', prodAdmin, { mfa_required: false }, 200, 'PATCH');
+  });
 });

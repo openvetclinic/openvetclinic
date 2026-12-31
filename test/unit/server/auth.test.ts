@@ -145,4 +145,8 @@ test('MFA enrollment, verification and disable use one-time codes and enforce ac
   tx([{ ...enabled, mfa_required: true }]); await expect(c.disableMfa(user, { password, code })).rejects.toThrow(/required/);
   tx([enabled]); await expect(c.disableMfa(user, { password: 'different', code })).rejects.toThrow(/code is invalid/);
   tx([enabled]); await expect(c.disableMfa(user, { password, code })).resolves.toEqual({ enabled: false });
+  vi.stubEnv('NODE_ENV', 'production');
+  vi.stubEnv('MFA_ENCRYPTION_KEY', '');
+  vi.stubEnv('SESSION_SECRET', '');
+  await expect(c.startMfa(user, res)).rejects.toMatchObject({ status: 503, message: expect.stringContaining('MFA_ENCRYPTION_KEY') });
 });

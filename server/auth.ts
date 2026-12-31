@@ -14,6 +14,7 @@ import {
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
   SetMetadata,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -26,7 +27,7 @@ import { Subject } from 'rxjs';
 import { z } from 'zod';
 import { resolvePermissions, type Permission, type PermissionGrant, type Role } from '../shared/rbac.js';
 import { audit, pool, scope, tenant, transaction } from './db.js';
-import { buildOtpAuthUri, encryptTotpSecret, generateRecoveryCodes, generateTotpSecret, matchingTotpStep, normalizeRecoveryCode } from './totp.js';
+import { buildOtpAuthUri, encryptTotpSecret, generateRecoveryCodes, generateTotpSecret, isMfaEncryptionConfigured, matchingTotpStep, MFA_UNCONFIGURED_MESSAGE, normalizeRecoveryCode } from './totp.js';
 import { parse } from './validation.js';
 
 const scrypt = promisify(scryptCallback);
@@ -457,6 +458,7 @@ export class AuthController {
   @Post('mfa/enroll/start')
   @HttpCode(200)
   async startMfa(@CurrentUser() user: AuthUser, @Res({ passthrough: true }) res: Response) {
+    if (!isMfaEncryptionConfigured()) throw new ServiceUnavailableException(MFA_UNCONFIGURED_MESSAGE);
     const secret = generateTotpSecret();
     const account = await transaction(async db => {
       const staff = await activeMfaStaff(db, user.id);

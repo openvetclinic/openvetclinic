@@ -4,6 +4,12 @@ const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const period = 30;
 const encryptedPrefix = 'enc:v1:';
 
+export const MFA_UNCONFIGURED_MESSAGE = 'Two-factor authentication is not configured on this server. Set MFA_ENCRYPTION_KEY or SESSION_SECRET.';
+
+export function isMfaEncryptionConfigured() {
+  return Boolean(process.env.MFA_ENCRYPTION_KEY || process.env.SESSION_SECRET || process.env.NODE_ENV !== 'production');
+}
+
 function encryptionKey() {
   const configured = process.env.MFA_ENCRYPTION_KEY || process.env.SESSION_SECRET;
   if (!configured && process.env.NODE_ENV === 'production') throw new Error('Configure MFA_ENCRYPTION_KEY for staff MFA.');
