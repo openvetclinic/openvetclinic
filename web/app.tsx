@@ -84,7 +84,7 @@ const nav: readonly [string, string, 'home' | 'calendar' | 'board' | 'clock' | '
   ['reports', 'Reports', 'receipt'],
   ['team', 'Team & roles', 'shield', 'staff.read'],
   ['clinic-import', 'CSV clinic import', 'users', 'staff.manage'],
-  ['audit', 'Audit log', 'shield', 'audit.read'],
+  ['audit', 'Audit Log', 'shield', 'audit.read'],
   ['compliance', 'Compliance & Privacy', 'shield', 'compliance.read'],
   ['backups', 'Backups & Recovery', 'shield', 'compliance.read'],
   ['branding', 'Branding', 'palette', 'branding.manage'],
@@ -98,7 +98,10 @@ const consoleNavGroups = [
   ['Front desk', ['overview', 'schedule', 'board', 'tasks', 'clients', 'sms-inbox']],
   ['Clinical', ['inpatient', 'labs', 'imaging', 'refills', 'controlled-drugs']],
   ['Practice', ['roster', 'boarding', 'grooming', 'inventory', 'reports']],
+  ['More', null],
+  ['Administration', ['team', 'audit', 'branding', 'clinic-import', 'integrations']],
 ] as const;
+const groupedConsoleNavTargets = new Set(consoleNavGroups.flatMap<string>(([, targets]) => targets ?? []));
 
 function App() {
   const [[page, id, detail], setRoute] = useState(route);
@@ -676,7 +679,6 @@ function App() {
   const onlineOverview = page === 'overview' && !offline;
   const renderNavLink = ([target, label, icon]: typeof nav[number]) => <a key={target} className={activePage === target ? 'selected' : ''}
     aria-current={activePage === target ? 'page' : undefined} href={'#' + target} {...navigationShortcut(target)}><Icon name={icon} /> {label}</a>;
-  const workspaceNav = visibleNav.filter(([target]) => target !== 'integrations');
   return <OfflineWorkspace.Provider value={sync}><PatientWorkspace key={scope || user.id}><UndoWorkspace><SkipLink /><div className="shell console-shell">
     <aside className="sidebar">
       <a className="brand" href="#overview">
@@ -689,17 +691,14 @@ function App() {
       </div>
       <nav aria-label="Main navigation">
         {consoleNavGroups.map(([label, targets]) => {
-            const links = targets.flatMap(target => workspaceNav.filter(([entry]) => entry === target));
-            return links.length > 0 && <div className="console-nav-group" key={label}><div className="nav-caption">{label}</div>{links.map(renderNavLink)}</div>;
+          const links = targets
+            ? targets.flatMap(target => visibleNav.filter(([entry]) => entry === target))
+            : visibleNav.filter(([target]) => !groupedConsoleNavTargets.has(target));
+          return links.length > 0 && <div className="console-nav-group" key={label} role="group" aria-label={label}>
+            <div className="nav-caption" aria-hidden="true">{label}</div>
+            {links.map(renderNavLink)}
+          </div>;
         })}
-        <div className="console-nav-group"><div className="nav-caption">More</div>
-          {workspaceNav.filter(([target]) => !consoleNavGroups.some(([, targets]) => targets.some(entry => entry === target))).map(renderNavLink)}
-        </div>
-        {can(user, 'integrations.manage') && <>
-          <div className="nav-caption">ADMINISTRATION</div>
-          <a className={activePage === 'integrations' ? 'selected' : ''} aria-current={activePage === 'integrations' ? 'page' : undefined}
-            href="#integrations"><Icon name="shield" /> Integrations</a>
-        </>}
       </nav>
       <div className="staff">
         <span className="staff-avatar">{initials(user.name)}</span>
