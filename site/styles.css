@@ -14,8 +14,6 @@
   --primary: #174d82;
   --primary-hover: #103760;
   --link: #194f8b;
-  --live: #176647;
-  --live-bg: #e9f6ee;
   --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   font: 400 1rem/1.6 var(--sans);
@@ -183,8 +181,8 @@ figcaption { display: flex; justify-content: space-between; flex-wrap: wrap; gap
   display: inline-block;
   vertical-align: .1em;
   padding: .18em .5em;
-  color: var(--live);
-  background: var(--live-bg);
+  color: var(--link);
+  background: var(--workspace);
   border-radius: .25rem;
   font-size: .7rem;
   letter-spacing: 0;

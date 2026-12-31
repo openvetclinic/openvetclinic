@@ -329,6 +329,20 @@ test('clinic branding, location preferences and reversible board moves via HTTP'
     const login = email => call('auth/login', 200, 'POST', { email, password: 'demo1234' });
     const { cookie: admin } = await login('admin@willowcreek.vet');
     const { cookie: frontDesk } = await login('avery@willowcreek.vet');
+    await t.test('the PIMS shell stays consistent when navigating away from overview', async () => {
+      const [name, value] = admin.split('=');
+      await withBrowser('http://127.0.0.1:' + port, async browser => {
+        await browser.cookie({ name, value });
+        await browser.navigate('#overview');
+        await browser.wait('clinic overview', () => document.querySelector('.console-queue tbody tr') !== null);
+        const shellColors = () => ['.sidebar', '.shell'].map(selector => getComputedStyle(document.querySelector(selector)).backgroundColor);
+        const palette = await browser.evaluate(shellColors);
+        assert.deepEqual(palette, ['rgb(20, 35, 57)', 'rgb(238, 242, 246)']);
+        await browser.click('.sidebar a[href="#schedule"]');
+        await browser.wait('schedule workspace', () => location.hash === '#schedule' && document.querySelector('.workspace main .table-patient') !== null);
+        assert.deepEqual(await browser.evaluate(shellColors), palette);
+      });
+    });
     await t.test('rejects low contrast and accepts each preset and a valid custom theme', async () => {
       const { result: branding } = await call('branding');
       const { result: failure } = await call('branding', 400, 'PUT',
