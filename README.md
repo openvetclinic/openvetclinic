@@ -290,6 +290,17 @@ The server makes all PACS requests. By default it only connects to public HTTPS 
 
 ## Tests
 
+After `npm ci`, run the Vitest 4 suite in [`test/unit/`](test/unit/) without building the app or starting PostgreSQL:
+
+```sh
+npm run test:unit
+npm run test:unit:coverage
+```
+
+The coverage command uses `@vitest/coverage-v8` and fails if overall line or statement coverage across the included files in `shared/`, `server/`, and `web/` falls below 90%. See [Development → Tests](docs/wiki/Development.md#tests) for the coverage configuration and other test suites.
+
+Run the separate Node test suite with PostgreSQL and a built app:
+
 ```sh
 docker compose up -d --wait
 npm run build

@@ -39,6 +39,17 @@ npm start
 
 ## Tests
 
+After `npm ci`, run the Vitest 4 unit suite in `test/unit/` without building the app, starting PostgreSQL, or installing a browser:
+
+```sh
+npm run test:unit
+npm run test:unit:coverage
+```
+
+`test:unit` runs the suite once. `test:unit:coverage` runs the same suite with `@vitest/coverage-v8` and prints a text coverage report. `vitest.config.ts` includes TypeScript source in `shared/` and `server/` and TypeScript and TSX source in `web/`. It excludes declaration files, `server/main.ts`, and `server/run-reminders.ts`. The coverage command fails if overall line or statement coverage falls below 90%; these thresholds apply to the included files as a whole, not to each directory.
+
+Run the separate Node test suite with PostgreSQL and a built app:
+
 ```sh
 docker compose up -d --wait
 npm run build
@@ -124,8 +135,10 @@ npm run build && npm run benchmark:load
 | `shared/` | Role/permission, clinical template and exam, branding, and weight definitions shared by both sides |
 | `database/` | Numbered SQL migrations and separate demo seed |
 | `scripts/database.mjs` | Migration and seed runner |
-| `test/` | Node test suites |
+| `test/*.test.mjs` | Node test suites, including PostgreSQL integration tests |
+| `test/unit/` | Vitest unit tests for shared, server, and web code |
 | `test/e2e/` | Playwright browser end-to-end suite |
+| `vitest.config.ts` | Unit test discovery and V8 coverage settings |
 | `docs/wiki/` | Source of these wiki pages |
 
 For inpatient care, start with `server/inpatient.ts`, `web/inpatient.tsx`, and `database/027_inpatient_flowsheet.sql`. The TV view is in `web/wall-board.tsx` and uses the shared board event feed. `test/inpatient-flowsheet.test.mjs` covers admission and boarding conflicts, treatment recording and charge retries, discharge, and permission checks.
