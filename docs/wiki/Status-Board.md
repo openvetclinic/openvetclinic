@@ -1,6 +1,6 @@
 # Status board
 
-Open **Status board** from the sidebar, the [Overview](Getting-Started#start-from-overview) top bar, or **View status board** in the **Clinic census** panel. The census counts patients on site by care area; the interactive **Status board** shows visits in five lanes: **Expected**, **Checked in**, **In care**, **Ready to pay**, and **Checked out**. A visit carried over from a different clinic-local date displays its date.
+With `appointments.read`, open **Status board** from the sidebar, the [Overview](Getting-Started#start-from-overview) top bar, **View status board** in **Clinic census**, or **Open status board** in **Room & inpatient board**. The census counts on-site patients by care area; the room panel previews patients in exam, treatment, or inpatient care. The interactive **Status board** shows visits in five lanes: **Expected**, **Checked in**, **In care**, **Ready to pay**, and **Checked out**. A visit carried over from a different clinic-local date displays its date.
 
 1. Select **Check in** when the patient arrives.
 2. Use **Move to room** and **With doctor** as care progresses. Select **Visit notes** to chart or open the [clinical workflows](Clinical-Workflows) if your role allows it. Staff with task access but no chart access can open **Staff tasks** for the visit instead.

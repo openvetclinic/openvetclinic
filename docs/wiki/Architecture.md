@@ -515,7 +515,9 @@ For route groups, see [API](API). The repository's [architecture proposal](https
 
 ## Overview console
 
-`web/app.tsx` owns the online Overview shell and requests today’s clinic-local appointments. `web/overview.tsx` renders the queue with the shared `AppointmentTable` from `web/schedule.tsx`. It reads `GET /board/on-site` for the live census with `appointments.read` and `GET /clinical-tasks?status=overdue` for the task rail with `clinical.tasks`. Board events trigger refreshes; staff with task access but no board access get a 30-second task poll. The console does not request the daily report or display financial figures.
+`web/app.tsx` owns the online Overview shell and requests today’s clinic-local appointments. `web/overview.tsx` uses those appointments for the visit KPIs and renders the queue with the shared `AppointmentTable` from `web/schedule.tsx`. It reads `GET /board/on-site` with `appointments.read` for both the live census and **Room & inpatient board**, and `GET /clinical-tasks?status=overdue` with `clinical.tasks` for the task rail. Board events trigger refreshes; staff with task access but no board access get a 30-second task poll.
+
+With `clinical.read`, Overview polls `GET /labs/queue?scope=all&status=pending_review` and `GET /refill-requests?status=pending` every 30 seconds for the clinical KPIs and worklists. With clinical but not appointment read access, it polls `GET /inpatient/admissions` at the same interval for **Inpatient board**. The console uses the full available main content width; it does not request the daily report or display financial figures.
 
 ## Reporting
 

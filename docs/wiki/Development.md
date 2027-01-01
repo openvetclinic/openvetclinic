@@ -35,7 +35,7 @@ npm start
 
 ## Overview console
 
-`web/app.tsx` supplies the online Overview shell, clinic-local appointment data, and board-event refresh. `web/overview.tsx` renders the appointment queue and the census and overdue-task panels. It uses the shared `AppointmentTable` in `web/schedule.tsx`, with compact row actions and financial figures hidden. `web/reports.tsx` renders Reports separately.
+`web/app.tsx` supplies the online Overview shell, clinic-local appointment data, and board-event refresh. `web/overview.tsx` renders the permission-gated KPI strip, the queue using the shared `AppointmentTable` in `web/schedule.tsx`, the census and overdue-task rail, and the clinical worklists. `web/style.css` removes the main content width cap for Overview and lets the KPIs and worklists reflow. See [Overview console](Architecture#overview-console) for the data sources. Overview displays no financial figures; `web/reports.tsx` renders Reports separately.
 
 ## Tests
 

@@ -900,15 +900,17 @@ Start with reporting views over approved read models; use materialized views for
 
 #### Shipped daily reporting
 
-The following describes the current implementation (RP-1–RP-4, RP-6, BL-15), not the proposed materialized views and queued exports above. The online **Overview** is an operational console, not a reporting client. `web/app.tsx` loads today’s clinic-local appointments and handles board event refresh; `web/overview.tsx` renders the queue using `web/schedule.tsx` and reads the on-site census and overdue tasks from their respective APIs. It displays no financial figures. `web/reports.tsx` renders **Reports**, including **Daily overview**. REST report reads and on-demand CSV exports query PostgreSQL directly in a repeatable-read transaction. Live patient counts, overdue tasks, receivables aging, unsigned records, and open controlled-drug discrepancies are current-state reads; period-based metrics use clinic-local dates.
+The following describes the current implementation (RP-1–RP-4, RP-6, BL-15), not the proposed materialized views and queued exports above. The online **Overview** is a full-width operational console, not a reporting client. `web/app.tsx` loads today’s clinic-local appointments and handles board event refresh; `web/overview.tsx` uses those appointments for the visit KPIs and renders the queue using `web/schedule.tsx`. It reads the on-site board, overdue tasks, pending lab results, pending refills, and, for clinical staff without appointment read access, active admissions according to [Overview permissions](../docs/wiki/Roles-and-Permissions.md#overview-permissions). It displays no financial figures. `web/reports.tsx` renders **Reports**, including **Daily overview**. REST report reads and on-demand CSV exports query PostgreSQL directly in a repeatable-read transaction. Live patient counts, overdue tasks, receivables aging, unsigned records, and open controlled-drug discrepancies are current-state reads; period-based metrics use clinic-local dates.
 
 ```mermaid
 flowchart LR
     Overview["Overview console"] -->|"Today’s appointments and on-site census"| Scheduling["Scheduling and board API"]
     Overview -->|"Overdue staff tasks"| Tasks["Clinical tasks API"]
+    Overview -->|"Pending lab results, pending refills, or active admissions"| Clinical["Lab, refill and inpatient APIs"]
     Scheduling -->|"Board events trigger refresh"| Overview
     Scheduling --> DB
     Tasks --> DB
+    Clinical --> DB
     Web["Reports workspace"] -->|"Read, export reports or accounting CSVs, or manage own schedule"| API["NestJS reporting API"]
     API -->|"Permission-filtered JSON or CSV"| Web
     API -->|"Query metrics and ledger, store schedules and audit exports"| DB[("PostgreSQL")]

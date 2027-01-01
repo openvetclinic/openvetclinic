@@ -281,6 +281,18 @@ Client portal access is separate from staff permissions. Sign-in accepts the acc
 | View pending portal appointment requests | `appointments.read` | Admin, Practice Manager, Veterinarian, Veterinary Technician, Receptionist / CSR, Kennel / Boarding Staff |
 | Mark an appointment request scheduled or declined | `appointments.book` | Admin, Practice Manager, Veterinarian, Receptionist / CSR |
 
+## Overview permissions
+
+| Overview content | Required permission |
+| --- | --- |
+| **Today’s visits**, **Waiting**, **In exam**, **Ready for checkout**, **Today’s appointment queue**, and **Clinic census** | `appointments.read` |
+| **Pending labs**, **Pending refills**, **Pending lab results**, and **Prescription refills** | `clinical.read` |
+| **Room & inpatient board**, showing patients in exam, treatment, or inpatient care, with **Open status board** | `appointments.read` |
+| **Open inpatient ward** in the room panel | `clinical.read`; without `appointments.read`, the panel is instead **Inpatient board** and shows active admissions only |
+| **Overdue tasks** | `clinical.tasks` |
+
+Staff with only `clinical.tasks` among these permissions see the task rail but not the KPI strip or clinical panels. Staff with none of the three permissions see no queues. Overview shows no financial figures. The panels link to workspaces where actions still require their usual permissions; viewing pending lab results or refills does not grant `clinical.sign`.
+
 ## Reporting permissions
 
 **Daily overview** is available with either `appointments.read` or `reports.financial`. Appointment and on-site metrics require the former; revenue requires the latter. The overdue-task count requires `clinical.tasks` in addition to Daily overview access. The other tabs require `reports.financial`, `reports.operational`, or `reports.clinical`, respectively. To download or schedule an accessible report, staff also need `reports.export`. Billing or clinical record access alone does not grant report access.
