@@ -2,6 +2,8 @@
 
 Open **Inpatient** (`#inpatient`) for the current census. Each admission shows the patient, ward and cage, care team, expected discharge, and overdue treatment count. Select **Include discharged** to find past admissions and review their read-only flowsheets.
 
+On [Overview](Getting-Started#start-from-overview), staff with `appointments.read` see **Room & inpatient board**, which previews patients in exam, treatment, or inpatient care. **Open inpatient ward** is available with `clinical.read`. With clinical read access but no appointment read access, **Inpatient board** shows active admissions only and links to the ward, not the status board.
+
 ## Admit a patient
 
 1. Check the patient in from the [Status board](Status-Board) or [Schedule](Schedule), then choose **Admit patient** in **Inpatient**.

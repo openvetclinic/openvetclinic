@@ -2,13 +2,13 @@
 
 OpenVetClinic is an open-source, browser-based practice management workspace for a single veterinary clinic. It brings front-desk scheduling, live patient flow, clinical SOAP charting, inpatient care, boarding and kennel occupancy, staff shift planning, appointment reminders, and catalog-backed billing into one self-hosted web application.
 
-![Clinic overview showing today’s appointment queue, the live clinic census, and an overdue staff follow-up](docs/screenshots/overview.png)
+![Clinic overview showing the daily KPI strip, appointment queue, live census, overdue tasks, and clinical panels](docs/screenshots/overview.png)
 
 For daily totals and financial figures, see [Daily reports](#daily-reports).
 
 ## Features
 
-- **Clinic Overview & Live Status Board** — Today’s appointment queue, live clinic census, and overdue staff tasks, plus a real-time patient board (`Expected` → `Checked in` → `In care` → `Ready to pay` → `Checked out`) backed by PostgreSQL `LISTEN/NOTIFY` and Server-Sent Events (SSE), with drag-and-drop and keyboard lane moves, clinical alerts, and conflict handling.
+- **Clinic Overview & Live Status Board** — Daily KPIs, today’s appointment queue, live clinic census, overdue staff tasks, and clinical worklists, plus a real-time patient board (`Expected` → `Checked in` → `In care` → `Ready to pay` → `Checked out`) backed by PostgreSQL `LISTEN/NOTIFY` and Server-Sent Events (SSE), with drag-and-drop and keyboard lane moves, clinical alerts, and conflict handling.
 - **Appointment Scheduling** — [Day list, provider and room views, and a Monday–Sunday week calendar](docs/wiki/Schedule.md#calendar-views). Configure [clinic hours, closures, rooms, equipment and appointment types](docs/wiki/Schedule.md#clinic-settings), and reschedule or change visit duration in a form. Booking checks staff and resource availability; authorized staff can override clinic hours or closures with an audited reason, but cannot double-book rooms or equipment. [Schedule](docs/wiki/Schedule.md) also supports recurring visits, earlier-slot waitlist offers, procedure reminders, walk-in triage, and attendance history.
 - **Workspace Search & Command Palette** — Select **Search** or press **Ctrl+K** (**Cmd+K** on Mac) to find permitted clients, pets, invoices, screens, and quick actions. Use the arrow keys and Enter to open a result, or Escape to close and restore focus.
 - **Clinic Hardware** — [Scan exact microchips, rabies tags, product barcodes, SKUs, or lot numbers](docs/wiki/Getting-Started.md#scan-an-exact-code) with a keyboard-wedge reader or manual lookup. Staff with the required permissions can check in today's eligible appointment from the result. [Capture SOAP weight](docs/wiki/Visit-Notes.md#capture-weight-from-a-scale) from a compatible Web Serial scale or enter it manually. Print [80 mm receipts](docs/wiki/Checkout.md#review-the-receipt-or-correct-a-posted-invoice) and thermal prescription labels in the browser. Physical card terminals are not integrated.
@@ -47,12 +47,12 @@ For daily totals and financial figures, see [Daily reports](#daily-reports).
 ### Workspace Search
 Find a pet or invoice from any signed-in workspace screen. See the [workspace search guide](docs/wiki/Getting-Started.md#search-the-workspace) for keyboard controls.
 
-![Command palette showing a pet match and a highlighted invoice result](docs/wiki/images/command-palette.png)
+![Command palette highlighting a pet match over Clinic overview](docs/wiki/images/command-palette.png)
 
 ### Dark Mode
 Select **Dark mode** in the sidebar or use the palette to [change your appearance preference](docs/wiki/Account.md#appearance).
 
-![Clinic overview in dark mode showing the appointment queue, clinic census, and overdue tasks](docs/wiki/images/dark-mode.png)
+![Clinic overview in dark mode showing the KPI strip, appointment queue, and clinical panels](docs/wiki/images/dark-mode.png)
 
 ### Live Status Board
 Track arrivals, active exams, and checkouts across the clinic in real time with drag-and-drop or keyboard moves.
@@ -256,7 +256,11 @@ Use **SMS Inbox** to share, assign, and reply to client text threads, and **Surv
 
 ## Daily reports
 
-**Overview** is the clinic’s operational console. Its compact top bar shows the clinic-local date and offers **Status board** and **+ Book appointment** as permissions allow. On wider screens, today’s appointment queue sits beside a rail with the live **Clinic census** and **Overdue tasks**. Overview shows no financial figures. Staff with financial report access can see today's net revenue in **Reports → Daily overview**.
+**Overview** uses the full available workspace width. A compact KPI strip above today’s appointment queue shows **Today’s visits**, **Waiting**, **In exam**, and **Ready for checkout** with appointment read access, and **Pending labs** and **Pending refills** with clinical read access. On wider screens, the queue sits beside the live **Clinic census** and **Overdue tasks**, as permissions allow.
+
+Below the queue, **Pending lab results** and **Prescription refills** link to their work queues for staff with clinical read access. **Room & inpatient board** previews patients in exam, treatment, or inpatient care for staff with appointment read access and links to the status board. Staff with clinical read access can open the inpatient ward; without appointment read access, they see **Inpatient board** with active admissions only. See the [Overview guide](docs/wiki/Getting-Started.md#start-from-overview) for details.
+
+Overview shows no financial figures. Staff with financial report access can see today's net revenue in **Reports → Daily overview**.
 
 Open **Reports** for **Daily overview**, **Financial** (sales, payments, and receivables), **Operations** (appointments, provider utilization, and client activity), or **Clinical & compliance** (reminder responses, unsigned records, live vaccine compliance for living patients, and controlled-drug movement, quantity, and discrepancy totals). The date-filtered tabs accept inclusive clinic-local date ranges. The on-site count, overdue task count, receivables aging, unsigned-record list, and open controlled-drug discrepancies reflect current state rather than a historical snapshot.
 

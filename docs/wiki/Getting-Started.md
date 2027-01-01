@@ -13,7 +13,20 @@ To try the [client portal](Client-Portal), open **Client portal** on the sign-in
 
 ## Start from Overview
 
-The online **Overview** is the clinic’s operational console. The compact top bar shows the clinic-local date and offers **Status board** and **+ Book appointment**, as permissions allow. **Today’s appointment queue** shows visit status and row **Actions**. Select **View schedule** for other dates and calendar views. On wider screens, the rail beside the queue shows the live **Clinic census** by care area and **Overdue tasks**, with links to the status board and staff task queue.
+The online **Overview** is the clinic’s operational console. It uses the full available workspace width, expanding on wide monitors and reflowing on smaller screens. The compact top bar shows the clinic-local date and offers **Status board** and **+ Book appointment**, as permissions allow.
+
+- **Daily operations:** The compact KPI strip above the queue shows **Today’s visits** (excluding cancellations and no-shows), **Waiting** (checked in), **In exam** (in room or with doctor), and **Ready for checkout** with `appointments.read`. With `clinical.read`, it shows **Pending labs** (results awaiting review) and **Pending refills** (requests awaiting a decision).
+- **Today’s appointment queue:** Check visit statuses and use row **Actions**, or select **View schedule** for other dates. On wider screens, the rail beside the queue shows the live **Clinic census** by care area and **Overdue tasks**, as permissions allow.
+
+Below the queue, each available worklist shows a count and previews up to four entries:
+
+| Panel | What you can see and open |
+| --- | --- |
+| **Pending lab results** | With `clinical.read`, see results awaiting review across all doctors, including critical or abnormal flags. Select a patient to open their chart, or **Open lab queue** to go to [Lab results](Labs-and-Attachments#review-results-and-log-client-follow-up). |
+| **Prescription refills** | With `clinical.read`, see pending requests with the patient, drug, and client. Select **Open refill queue** to [review requests](Prescriptions-and-Controlled-Drugs#review-refill-requests). |
+| **Room & inpatient board** | With `appointments.read`, see patients in exam, treatment, or inpatient care and select **Open status board**. With `clinical.read`, you also get **Open inpatient ward**. If you have `clinical.read` but not `appointments.read`, the panel is titled **Inpatient board** and lists active admissions only. |
+
+See [Overview permissions](Roles-and-Permissions#overview-permissions) for the full breakdown. Actions in the linked screens still require their usual permissions.
 
 Overview does not show financial figures. For daily totals and, with financial report access, today’s net revenue, open [Reports → Daily overview](Reports).
 
@@ -29,7 +42,7 @@ Select **Search** in the header or press **Ctrl+K** (**Cmd+K** on Mac). Do this 
 
 Use **↑** and **↓** to move through results and **Enter** to open the highlighted item. Press **Escape** to close the palette and return focus to the previous control. If leaving a chart would discard an unsaved entry, the app asks before navigating; cancel to stay on the chart.
 
-![Command palette showing a pet match and a highlighted invoice result](images/command-palette.png)
+![Command palette highlighting a pet match over Clinic overview](images/command-palette.png)
 
 ## Scan an exact code
 

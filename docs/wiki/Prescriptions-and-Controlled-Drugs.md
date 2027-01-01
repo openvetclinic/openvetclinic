@@ -11,6 +11,8 @@ Issuing a prescription does not dispense the medication or send it to an outside
 
 ## Review refill requests
 
+With `clinical.read`, [Overview](Getting-Started#start-from-overview) shows the **Pending refills** count and a **Prescription refills** preview. Select **Open refill queue** to review requests. Approving or denying one still requires `clinical.sign`.
+
 Open **Refill queue** and select **Refill requests** if both queues are visible. Use **Status** to include past decisions and cancellations. Review the prescription, household, client note, eligibility, and remaining refills.
 
 Staff with clinical signing permission can choose **Approve** or **Deny** on a pending [client portal](Client-Portal) request. Approval requires a living patient still in the requesting household and at least one remaining authorized refill. Approval uses one refill; denial requires a decision note and does not use a refill. Decisions record the reviewer and are visible in the portal. Approval does not issue a new prescription, dispense medication, or update the controlled-drug log.
