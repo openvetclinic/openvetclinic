@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { api, can, errorText, formatDate } from './api.js';
-import type { Appointment, AuthUser, Clinic, ClinicSettingsResponse, OnSiteBoard } from './api.js';
+import { api, can, errorText, formatDate, labels } from './api.js';
+import type { Admission, Appointment, AuthUser, Clinic, ClinicSettingsResponse, OnSiteBoard, StaffRefillRequest, Status } from './api.js';
+import type { LabOrder } from './labs.js';
 import { AppointmentTable } from './schedule.js';
 import { Alert, Empty, Icon } from './ui.js';
 
@@ -10,20 +11,22 @@ type QueueProps = {
 };
 
 type OverdueTask = { id: string; title: string; due_on: string; patient: string; assignee: string; appointment_id: string };
+type OverviewRead<T> = { data?: T; error?: string };
 
-function useOverviewRead<T>(path: string, revision: number, today: string, poll = false) {
-  const [result, setResult] = useState<{ data?: T; error?: string }>({});
+function useOverviewRead<T>(path: string | undefined, revision: number | undefined, today: string, poll = false, staffId?: string): OverviewRead<T> {
+  const [result, setResult] = useState<OverviewRead<T> & { path: string; staffId?: string }>();
   useEffect(() => {
+    if (!path) return;
     const request = new AbortController();
     let pending = false;
     const read = async () => {
       if (pending) return;
       pending = true;
       try {
-        const data = await api<T>(path, 'GET', undefined, { passive: true, signal: request.signal });
-        if (!request.signal.aborted) setResult({ data });
+        const data = await api<T>(path, 'GET', undefined, { passive: true, signal: request.signal, expectedStaff: staffId });
+        if (!request.signal.aborted) setResult({ path, staffId, data });
       } catch (error) {
-        if (!request.signal.aborted) setResult({ error: errorText(error) });
+        if (!request.signal.aborted) setResult({ path, staffId, error: errorText(error) });
       } finally {
         pending = false;
       }
@@ -34,8 +37,8 @@ function useOverviewRead<T>(path: string, revision: number, today: string, poll 
       if (timer !== undefined) window.clearInterval(timer);
       request.abort();
     };
-  }, [path, revision, today, poll]);
-  return result;
+  }, [path, revision, today, poll, staffId]);
+  return result && result.path === path && result.staffId === staffId ? result : {};
 }
 
 const censusRows = [
@@ -46,8 +49,7 @@ const censusRows = [
   ['Boarding area', (patient: OnSiteBoard['patients'][number]) => patient.area === 'boarding' && patient.kind !== 'inpatient'],
 ] as const;
 
-function ClinicCensus({ revision, today, connection }: { revision: number; today: string; connection: string }) {
-  const { data, error } = useOverviewRead<OnSiteBoard>('board/on-site', revision, today);
+function ClinicCensus({ board: { data, error }, connection }: { board: OverviewRead<OnSiteBoard>; connection: string }) {
   const patients = data?.patients;
   const live = !!patients && connection === 'live';
   return <section className="panel console-panel" aria-labelledby="console-census-heading">
@@ -67,8 +69,7 @@ function ClinicCensus({ revision, today, connection }: { revision: number; today
   </section>;
 }
 
-function OverdueTasks({ revision, clinic, poll }: { revision: number; clinic: Clinic; poll: boolean }) {
-  const { data: tasks, error } = useOverviewRead<OverdueTask[]>('clinical-tasks?status=overdue', revision, clinic.today, poll);
+function OverdueTasks({ list: { data: tasks, error }, clinic }: { list: OverviewRead<OverdueTask[]>; clinic: Clinic }) {
   return <section className="panel console-panel" aria-labelledby="console-tasks-heading">
     <header className="console-panel-head">
       <div><div className="console-kicker"><Icon name="clock" size={14} /> Follow-up queue</div><h2 id="console-tasks-heading">Overdue tasks</h2></div>
@@ -104,16 +105,106 @@ function AppointmentQueue({ pending, unavailable, ...table }: QueueProps) {
   </section>;
 }
 
+type Kpi = { label: string; count?: number; unavailable?: boolean };
+
+function KpiStrip({ metrics }: { metrics: Kpi[] }) {
+  return <dl className="panel console-panel console-kpis" aria-label="Daily operations">
+    {metrics.map(({ label, count, unavailable }) => <div key={label}>
+      <dt>{label}</dt>
+      <dd>{count ?? <><span aria-hidden="true">—</span><span className="sr-only">{unavailable ? 'Unavailable' : 'Loading'}</span></>}</dd>
+    </div>)}
+  </dl>;
+}
+
+type WorklistRow = { id: string; name: string; detail: string; status: string; href?: string; flagged?: boolean };
+type WorklistLink = { href: string; label: string };
+
+function Worklist({ id, title, kicker, icon, links, empty, list: { data, error } }: {
+  id: string; title: string; kicker: string; icon: 'board' | 'file' | 'kennel';
+  links: WorklistLink[]; empty: string; list: OverviewRead<WorklistRow[]>;
+}) {
+  return <section className="panel console-panel console-worklist" aria-labelledby={id}>
+    <header className="console-panel-head">
+      <div><div className="console-kicker"><Icon name={icon} size={14} /> {kicker}</div><h2 id={id}>{title}</h2></div>
+      {data && <span className="console-count">{data.length}</span>}
+    </header>
+    <Alert error={error ?? ''} />
+    {!data && !error && <p className="console-message" role="status">Loading {title.toLowerCase()}…</p>}
+    {data && (data.length ? <ul className="console-worklist-items">
+      {data.slice(0, 4).map(row => <li key={row.id}>
+        <div>
+          {row.href ? <a href={row.href}>{row.name}</a> : <strong>{row.name}</strong>}
+          <small>{row.detail}</small>
+        </div>
+        <span className={'console-work-status' + (row.flagged ? ' is-flagged' : '')}>{row.status}</span>
+      </li>)}
+    </ul> : <p className="console-message">{empty}</p>)}
+    <footer>{links.map(link => <a key={link.href} className="console-panel-link" href={link.href}>{link.label} <Icon name="arrow" size={15} /></a>)}</footer>
+  </section>;
+}
+
 export function Overview({ revision, connection, ...queue }: QueueProps & { revision: number; connection: string }) {
-  const { clinic, user } = queue;
+  const { clinic, user, rows, pending, unavailable } = queue;
   const appointments = can(user, 'appointments.read');
+  const clinical = can(user, 'clinical.read');
   const tasks = can(user, 'clinical.tasks');
-  if (!appointments && !tasks) return <Empty>No clinic queues are available for your role.</Empty>;
-  return <div className={'console-grid' + (appointments ? ' has-queue' : '')}>
-    {appointments && <AppointmentQueue {...queue} />}
-    <div className="console-rail">
-      {appointments && <ClinicCensus revision={revision} today={clinic.today} connection={connection} />}
-      {tasks && <OverdueTasks revision={revision} clinic={clinic} poll={!appointments} />}
-    </div>
+  const board = useOverviewRead<OnSiteBoard>(appointments ? 'board/on-site' : undefined, revision, clinic.today, false, user.id);
+  const overdue = useOverviewRead<OverdueTask[]>(tasks ? 'clinical-tasks?status=overdue' : undefined, revision, clinic.today, !appointments, user.id);
+  const labs = useOverviewRead<LabOrder[]>(clinical ? 'labs/queue?scope=all&status=pending_review' : undefined, undefined, clinic.today, true, user.id);
+  const refills = useOverviewRead<StaffRefillRequest[]>(clinical ? 'refill-requests?status=pending' : undefined, undefined, clinic.today, true, user.id);
+  const admissions = useOverviewRead<Admission[]>(clinical && !appointments ? 'inpatient/admissions' : undefined, undefined, clinic.today, true, user.id);
+
+  if (!appointments && !clinical && !tasks) return <Empty>No clinic queues are available for your role.</Empty>;
+  const metrics: Kpi[] = [];
+  if (appointments) {
+    const count = (includes: (row: Appointment) => boolean) => pending || unavailable ? undefined : rows.filter(includes).length;
+    metrics.push(
+      { label: 'Today’s visits', count: count(row => row.status !== 'cancelled' && row.status !== 'no_show'), unavailable },
+      { label: 'Waiting', count: count(row => row.status === 'checked_in'), unavailable },
+      { label: 'In exam', count: count(row => row.status === 'in_room' || row.status === 'with_doctor'), unavailable },
+      { label: 'Ready for checkout', count: count(row => row.status === 'ready_for_checkout'), unavailable },
+    );
+  }
+  if (clinical) metrics.push(
+    { label: 'Pending labs', count: labs.data?.length, unavailable: !!labs.error },
+    { label: 'Pending refills', count: refills.data?.length, unavailable: !!refills.error },
+  );
+  const rooms = appointments ? board.data?.patients?.filter(row => row.kind === 'inpatient' || row.area === 'exam' || row.area === 'treatment')
+    .map(row => ({ id: row.patient_id, name: row.patient, detail: row.physical_location,
+      status: row.kind === 'inpatient' ? 'Admitted' : labels[row.status as Status] }))
+    : admissions.data?.map(row => ({ id: row.id, name: row.patient, detail: row.ward + ' · Kennel ' + row.kennel_code, status: 'Admitted' }));
+
+  return <div className="console-overview">
+    {metrics.length > 0 && <KpiStrip metrics={metrics} />}
+    {(appointments || tasks) && <div className={'console-grid' + (appointments ? ' has-queue' : '')}>
+      {appointments && <AppointmentQueue {...queue} />}
+      <div className="console-rail">
+        {appointments && <ClinicCensus board={board} connection={connection} />}
+        {tasks && <OverdueTasks list={overdue} clinic={clinic} />}
+      </div>
+    </div>}
+    {(appointments || clinical) && <div className="console-worklists">
+      {clinical && <>
+        <Worklist id="console-labs-heading" title="Pending lab results" kicker="Diagnostics" icon="board"
+          empty="No lab results waiting for review." links={[{ href: '#labs', label: 'Open lab queue' }]}
+          list={{ error: labs.error, data: labs.data?.map(row => ({
+            id: row.id, name: row.patient_name, href: '#chart/' + row.patient_id, detail: row.panel_name,
+            status: row.critical_count ? 'Critical' : row.abnormal_count ? 'Abnormal' : 'Pending review',
+            flagged: row.abnormal_count > 0,
+          })) }} />
+        <Worklist id="console-refills-heading" title="Prescription refills" kicker="Medications" icon="file"
+          empty="No pending refill requests." links={[{ href: '#refills', label: 'Open refill queue' }]}
+          list={{ error: refills.error, data: refills.data?.map(row => ({
+            id: row.id, name: row.patient, detail: row.drug + ' · ' + row.client, status: 'Pending',
+          })) }} />
+      </>}
+      <Worklist id="console-rooms-heading" title={appointments ? 'Room & inpatient board' : 'Inpatient board'} kicker="Patient location" icon="kennel"
+        empty={appointments ? 'No patients in exam, treatment or inpatient.' : 'No patients admitted.'}
+        links={[
+          ...(appointments ? [{ href: '#board', label: 'Open status board' }] : []),
+          ...(clinical ? [{ href: '#inpatient', label: 'Open inpatient ward' }] : []),
+        ]}
+        list={{ data: rooms, error: appointments ? board.error : admissions.error }} />
+    </div>}
   </div>;
 }

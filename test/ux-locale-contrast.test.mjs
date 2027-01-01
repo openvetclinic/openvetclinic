@@ -119,12 +119,29 @@ test('Overview queues show clinic-local appointment status, empty and unavailabl
   assert.doesNotMatch(markup, /role="menu"|Messages|href="#visit\/appointment-1"|Change status/);
   assert.match(markup, /Loading clinic census/);
   assert.match(markup, /Loading staff tasks/);
+  assert.match(markup, /<dt>Today’s visits<\/dt><dd>1<\/dd>/);
+  assert.match(markup, /<dt>Waiting<\/dt><dd>1<\/dd>/);
+  assert.match(markup, /<dt>In exam<\/dt><dd>0<\/dd>/);
+  assert.match(markup, /<dt>Ready for checkout<\/dt><dd>0<\/dd>/);
+  assert.match(markup, /<dt>Pending labs<\/dt><dd>.*?>Loading<\/span>/);
+  assert.match(markup, /<dt>Pending refills<\/dt><dd>.*?>Loading<\/span>/);
   assert.doesNotMatch(markup, /Deposit|Revenue|30\.00/);
+  const otherStatuses = ['with_doctor', 'in_room', 'ready_for_checkout', 'checked_out', 'no_show', 'cancelled'];
+  const statuses = render({ rows: [appointment, ...otherStatuses.map(status => ({ ...appointment, id: status, status }))] });
+  assert.match(statuses, /<dt>Today’s visits<\/dt><dd>5<\/dd>/);
+  assert.match(statuses, /<dt>In exam<\/dt><dd>2<\/dd>/);
+  assert.match(statuses, /<dt>Ready for checkout<\/dt><dd>1<\/dd>/);
   assert.match(render({ rows: [] }), /No appointments for this day/);
+  assert.match(render({ rows: [] }), /<dt>Today’s visits<\/dt><dd>0<\/dd>/);
   assert.match(render({ rows: [], pending: true }), /Loading appointments/);
+  assert.match(render({ rows: [], pending: true }), /<dt>Today’s visits<\/dt><dd>.*?>Loading<\/span>/);
   assert.match(render({ rows: [], unavailable: true }), /Appointment queue unavailable/);
+  assert.match(render({ rows: [], unavailable: true }), /<dt>Today’s visits<\/dt><dd>.*?>Unavailable<\/span>/);
   assert.doesNotMatch(render({ user: { permissions: ['clinical.tasks'] } }), /appointment queue|Clinic census/);
   assert.doesNotMatch(render({ user: { permissions: ['appointments.read'] } }), /Overdue tasks|#chart\/|#visit\/|Change status/);
+  assert.doesNotMatch(render({ user: { permissions: ['clinical.tasks'] } }), /Daily operations|Pending lab results|Prescription refills|inpatient board/i);
+  assert.doesNotMatch(render({ user: { permissions: ['appointments.read'] } }), /Pending lab|Pending refill|Prescription refills|href="#inpatient"/);
+  assert.doesNotMatch(render({ user: { permissions: ['clinical.read'] } }), /Today’s visits|appointment queue|Clinic census|href="#board"/);
 });
 
 test('Overview refetches overdue tasks without access to board events', async t => {
@@ -138,7 +155,9 @@ test('Overview refetches overdue tasks without access to board events', async t 
           import { Overview } from '/web/overview.tsx';
           const interval = window.setInterval;
           window.setInterval = (callback, ms) => interval(callback, ms === 30_000 ? 100 : ms);
+          window.requestedPaths = [];
           window.fetch = async (path) => {
+            window.requestedPaths.push(path);
             if (path !== '/api/v1/clinical-tasks?status=overdue') throw new Error('Unexpected request: ' + path);
             return window.taskResults === null ? Response.json({ message: 'Tasks unavailable' }, { status: 500 })
               : Response.json(window.taskResults);
@@ -163,6 +182,88 @@ test('Overview refetches overdue tasks without access to board events', async t 
     await browser.wait('completed task removed', () => document.body.textContent.includes('No overdue staff tasks.'));
     await browser.evaluate(() => { window.taskResults = null; });
     await browser.wait('tasks request error', () => document.querySelector('[role=alert]')?.textContent.includes('Tasks unavailable'));
+    assert.deepEqual(await browser.evaluate(() => [...new Set(window.requestedPaths)]), ['/api/v1/clinical-tasks?status=overdue']);
+  });
+});
+
+test('Overview clinical worklists reuse authorized live counts and distinguish empty queues from failed reads', async t => {
+  const vite = await createServer({ configFile: false, server: { host: '127.0.0.1', port: 0, ws: false },
+    plugins: [{ name: 'overview-worklists-test', configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        if (req.url !== '/') return next();
+        const html = await server.transformIndexHtml('/', `<div id="root"></div><script type="module">
+          import { createElement } from 'react';
+          import { createRoot } from 'react-dom/client';
+          import { Overview } from '/web/overview.tsx';
+          const interval = window.setInterval;
+          window.setInterval = (callback, ms) => interval(callback, ms === 30_000 ? 100 : ms);
+          window.requestedPaths = [];
+          window.results = {
+            'board/on-site': { patients: [
+              { patient_id: 'p1', patient: 'Maple', kind: 'appointment', area: 'exam', physical_location: 'Exam room 2', status: 'with_doctor' },
+              { patient_id: 'p2', patient: 'Fig', kind: 'inpatient', area: 'boarding', physical_location: 'Recovery · Kennel 3' },
+              { patient_id: 'p3', patient: 'Biscuit', kind: 'appointment', area: 'lobby', physical_location: 'Lobby', status: 'checked_in' },
+            ] },
+            'labs/queue?scope=all&status=pending_review': Array.from({ length: 5 }, (_, i) => ({
+              id: 'lab' + i, patient_id: 'p1', patient_name: 'Maple', panel_name: 'CBC', abnormal_count: 1, critical_count: 1,
+            })),
+            'refill-requests?status=pending': [{ id: 'rx1', patient: 'Fig', drug: 'Gabapentin', client: 'Marcus Lee' }],
+            'inpatient/admissions': [{ id: 'ad1', patient: 'Clover', ward: 'Recovery', kennel_code: '4', deposit_amount_minor: '5000' }],
+          };
+          window.fetch = async (path) => {
+            const key = path.slice('/api/v1/'.length);
+            window.requestedPaths.push(key);
+            if (!(key in window.results)) throw new Error('Unexpected request: ' + path);
+            const data = window.results[key];
+            return data === null ? Response.json({ message: 'Queue read failed' }, { status: 500 }) : Response.json(data);
+          };
+          const root = createRoot(document.querySelector('#root'));
+          window.renderOverview = (permissions) => root.render(createElement(Overview, {
+            clinic: { today: '2026-07-23' }, user: { permissions }, rows: [], revision: 0, connection: 'live',
+          }));
+          window.renderOverview(['appointments.read']);
+        </script>`);
+        res.setHeader('Content-Type', 'text/html');
+        res.end(html);
+      });
+    } }],
+  });
+  t.after(() => vite.close());
+  await vite.listen();
+  await withBrowser('http://127.0.0.1:' + vite.httpServer.address().port, async browser => {
+    await browser.navigate();
+    await browser.wait('room snapshot', () => document.querySelector('#console-rooms-heading')?.closest('section').textContent.includes('Exam room 2'));
+    assert.deepEqual(await browser.evaluate(() => window.requestedPaths), ['board/on-site']);
+    assert.deepEqual(await browser.evaluate(() =>
+      [...document.querySelectorAll('.console-worklist-items strong')].map(node => node.textContent)), ['Maple', 'Fig']);
+
+    await browser.evaluate(() => window.renderOverview(['appointments.read', 'clinical.read']));
+    await browser.wait('live lab and refill counts', () =>
+      [...document.querySelectorAll('.console-kpis dd')].map(node => node.textContent).join() === '0,0,0,0,5,1');
+    assert.deepEqual(await browser.evaluate(() =>
+      [...document.querySelectorAll('[aria-labelledby="console-labs-heading"] li')].map(node => node.textContent)), Array(4).fill('MapleCBCCritical'));
+    assert.equal(await browser.evaluate(() => document.querySelector('.console-worklist-items a').getAttribute('href')), '#chart/p1');
+    assert.equal(await browser.evaluate(() => document.querySelector('[aria-labelledby="console-refills-heading"] li').textContent), 'FigGabapentin · Marcus LeePending');
+    assert.deepEqual(await browser.evaluate(() =>
+      [...document.querySelectorAll('.console-worklist footer a')].map(node => node.getAttribute('href'))), ['#labs', '#refills', '#board', '#inpatient']);
+
+    await browser.evaluate(() => {
+      window.results['labs/queue?scope=all&status=pending_review'] = [];
+      window.results['refill-requests?status=pending'] = null;
+    });
+    await browser.wait('poll shows an empty lab queue and a refill error', () =>
+      document.body.textContent.includes('No lab results waiting for review.') &&
+      document.querySelector('[role=alert]')?.textContent.includes('Queue read failed'));
+    assert.deepEqual(await browser.evaluate(() =>
+      [...document.querySelectorAll('.console-kpis dd')].slice(-2).map(node => node.textContent)), ['0', '—Unavailable']);
+
+    await browser.evaluate(() => {
+      window.requestedPaths = [];
+      window.renderOverview(['clinical.read']);
+    });
+    await browser.wait('clinical-only ward snapshot', () => document.querySelector('[aria-labelledby="console-rooms-heading"]').textContent.includes('Recovery · Kennel 4'));
+    assert.equal(await browser.evaluate(() => window.requestedPaths.includes('board/on-site')), false);
+    assert.doesNotMatch(await browser.evaluate(() => document.body.textContent), /Deposit|Revenue|Balance|5000|50\.00/i);
   });
 });
 
