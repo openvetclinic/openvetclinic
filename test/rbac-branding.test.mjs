@@ -56,7 +56,10 @@ test('login, RBAC across all clinic roles, staff management, and custom branding
     await call('', 'staff', 401);
     const { result: publicBranding } = await call('', 'branding', 200);
     assert.equal(publicBranding.clinic_name, 'Willow Creek Veterinary');
-    assert.equal(publicBranding.theme_preset, 'forest');
+    assert.equal(publicBranding.theme_preset, 'surgical');
+    assert.equal(publicBranding.sidebar_color, '#142339');
+    assert.equal(publicBranding.primary_color, '#174d82');
+    assert.equal(publicBranding.accent_color, '#9ec7e5');
 
     // Invalid login rejected
     await login('admin@willowcreek.vet', 'wrong-password', 401);
